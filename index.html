@@ -149,6 +149,11 @@ button.wl{border:0;font-family:inherit;cursor:pointer}
 <nav><div role="tablist" id="nav"></div></nav>
 <script>
 const S={tab:'program',cat:'All',day:0,slot:null,metric:'bf',video:null,booked:[{d:'Thu, Oct 29',t:'6:00 PM'}],done:{}};
+let PRF=null;try{PRF=JSON.parse(localStorage.getItem('clientAppProfiles')||'null')}catch(e){}
+if(!PRF||!Array.isArray(PRF.list))PRF={list:[],cur:null};
+const savePRF=()=>{try{localStorage.setItem('clientAppProfiles',JSON.stringify(PRF))}catch(e){}};
+try{if(!PRF.list.length){const a=localStorage.getItem('clientAppState'),b=localStorage.getItem('clientAppBody');if(a||b){PRF.list.push({id:'p1',name:'My profile'});if(a)localStorage.setItem('clientAppState:p1',a);if(b)localStorage.setItem('clientAppBody:p1',b);localStorage.removeItem('clientAppState');localStorage.removeItem('clientAppBody');savePRF()}}}catch(e){}
+PRF.cur=null;
 const VID=false;
 const TABS=[['program','Home'],['library','Workouts'],['acct','History']];
 const WORKOUT={name:'Lower body strength',week:'Week 3 of 4',ex:[
@@ -649,8 +654,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  else return;
  const y=scrollY;render();scrollTo(0,y)});
 S.bl=[];S.nut={goal:'maintain',cal:'',p:'',c:'',f:''};S.bform=false;S.bd={d:today,w:'',bf:'',mm:''};S.berr='';S.metric='w';
-try{const b=JSON.parse(localStorage.getItem('clientAppBody')||'null');if(b){if(Array.isArray(b.bl))S.bl=b.bl;if(b.nut)Object.assign(S.nut,b.nut);if(Array.isArray(b.mods))S.mods=b.mods;else if(Array.isArray(b.tags))S.mods=b.tags}}catch(e){}
-const saveBody=()=>{try{localStorage.setItem('clientAppBody',JSON.stringify({bl:S.bl,nut:S.nut,mods:S.mods}))}catch(e){}};
+try{const b=JSON.parse(localStorage.getItem('clientAppBody:'+(PRF.cur||'-'))||'null');if(b){if(Array.isArray(b.bl))S.bl=b.bl;if(b.nut)Object.assign(S.nut,b.nut);if(Array.isArray(b.mods))S.mods=b.mods;else if(Array.isArray(b.tags))S.mods=b.tags}}catch(e){}
+const saveBody=()=>{try{if(PRF.cur&&!S.ob)localStorage.setItem('clientAppBody:'+PRF.cur,JSON.stringify({bl:S.bl,nut:S.nut,mods:S.mods}))}catch(e){}};
 const dayN=d=>Math.round(new Date(d+'T12:00').getTime()/864e5);
 const slopeOf=pts=>{const n=pts.length;if(n<2)return null;const mx=pts.reduce((a,p)=>a+p[0],0)/n,my=pts.reduce((a,p)=>a+p[1],0)/n;let nu=0,de=0;pts.forEach(([x,y])=>{nu+=(x-mx)*(y-my);de+=(x-mx)*(x-mx)});return de?{perWeek:nu/de*7,avg:my}:null};
 const bodyTrend=()=>{const all=S.bl.slice().sort((a,b)=>a.d<b.d?-1:1);if(all.length<2)return null;const last=dayN(all[all.length-1].d),win=all.filter(e=>dayN(e.d)>=last-28);
@@ -829,8 +834,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
   S.ad=null}
  else ch=false;
  if(ch){const y=scrollY;render();scrollTo(0,y)}});
-S.ob=false;S.obs=0;
-function onboard(){const st=S.obs,dots=[0,1,2].map(i=>`<span style="flex:1;height:4px;border-radius:2px;background:${i<=st?'var(--acc)':'var(--line)'}"></span>`).join('');
+S.ob=true;S.obs=0;S.pfn='';S.pfe='';S.pfd=null;
+function onboard(){return pickScreen()}
+function onboardOld(){const st=S.obs,dots=[0,1,2].map(i=>`<span style="flex:1;height:4px;border-radius:2px;background:${i<=st?'var(--acc)':'var(--line)'}"></span>`).join('');
  const nm=(S.acct.name||'').trim().split(' ')[0];
  const body=st==0?`<h1 style="margin-top:20px">Welcome</h1><p class="sub">Let’s set up your profile. It takes about a minute, and you can change any of it later in Account.</p><div class="card" style="margin-top:14px">${fld('name','Your name','text','Your name','autocomplete="name"')}${fld('age','Age','number','Years','inputmode="numeric" min="0"')}${fld('height','Height','text','5\'10"')}${selF('gender','Gender',['','Female','Male','Prefer not to say'])}</div>`
  :st==1?`<h1 style="margin-top:20px">Your training</h1><p class="sub">This helps your coach build the right program for you.</p><div class="card" style="margin-top:14px">${profFlds()}</div>`
@@ -845,7 +851,7 @@ function acctTab(){
  if(S.wh&&S.fin[S.wh])return acDetail(S.wh);
  if(S.set)return settings().replace('‹ Back to home','‹ Back to history')+dataSec();
  const nm=(S.acct.name||'').trim().split(' ')[0];
- return `<div class="row" style="align-items:center"><h1 style="margin:0">History</h1>${gear}</div><p class="sub">${nm?esc(nm)+'’s':'Your'} workouts, program blocks and body progress</p>`+acHist()+acBlocks()+`<h2>Body progress</h2><p class="mute" style="margin:-6px 0 10px">Log your weight, body fat % and muscle mass to see how they change over time.</p>`+bodySec()}
+ return `<div class="row" style="align-items:center"><h1 style="margin:0">History</h1><span style="display:flex;gap:8px;align-items:center"><button class="chip" data-switch="1" aria-label="Switch profile">${nm?esc(nm)+' · ':''}Switch</button>${gear}</span></div><p class="sub">${nm?esc(nm)+'’s':'Your'} workouts, program blocks and body progress</p>`+acHist()+acBlocks()+`<h2>Body progress</h2><p class="mute" style="margin:-6px 0 10px">Log your weight, body fat % and muscle mass to see how they change over time.</p>`+bodySec()}
 S.wh=null;
 const acDone=()=>Object.keys(S.plan).filter(d=>S.fin[d]).sort().reverse();
 function acHist(){const ds=acDone(),AS=lgSets('all');
@@ -868,13 +874,12 @@ const applySnap=o=>{if(!o||typeof o!='object')return false;
  (o.cx||[]).forEach(([p,n,d])=>{if(!PAT[p])return;const ex=[n,d];ex.c=true;PAT[p][2].push(ex);EXV[p+'|'+(PAT[p][2].length-1)]=VIDEOS.push([n+': how to perform it','Exercise','—'])-1});
  if(o.wln){Object.keys(WL).forEach(k=>{if(!S.lo.includes(k)){delete WL[k];delete LPM[k]}});S.lo.forEach(k=>{if(o.wln[k]){if(!WL[k]){WL[k]=[o.wln[k],[]];LPM[k]=[]}else WL[k][0]=o.wln[k]}})}
  return true};
-const saveState=()=>{try{localStorage.setItem('clientAppState',JSON.stringify(snap()))}catch(e){}};
-try{applySnap(JSON.parse(localStorage.getItem('clientAppState')||'null'))}catch(e){}
+const saveState=()=>{if(S.ob||!PRF.cur)return;try{localStorage.setItem('clientAppState:'+PRF.cur,JSON.stringify(snap()))}catch(e){}};
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 {const _r=render;render=function(){_r.apply(this,arguments);saveState()}}
 S.bk=null;S.bkm='';
 const bkObj=()=>({app:'client-app',v:1,state:snap(),body:{bl:S.bl,nut:S.nut,mods:S.mods},acct:S.acct,color:S.color});
-function dataSec(){return `<h2>Your data</h2><div class="card"><p class="mute" style="margin:0 0 10px">Everything you log is saved on this device only. Make a backup to keep a copy or move to a new phone.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="chip cb" data-bkx="1">Save a backup</button><label class="chip" style="cursor:pointer">Restore a backup<input type="file" accept=".json,application/json" data-bki="1" style="display:none"></label></div><div class="mute" style="margin-top:12px;font-size:13px">Or paste a backup here to restore it:</div><textarea data-bkp="1" rows="3" placeholder="Paste backup text" style="width:100%;box-sizing:border-box;margin-top:4px;font:12px monospace;background:transparent;color:inherit;border:1px solid var(--line);border-radius:8px">${esc(S.bkp||'')}</textarea><button class="chip" data-bkr="1" style="margin-top:6px">Restore from text</button>${S.bkm?`<div class="mute" style="margin-top:8px;font-size:13px">${esc(S.bkm)}</div>`:''}${S.bk?`<textarea readonly rows="4" style="width:100%;box-sizing:border-box;margin-top:8px;font:12px monospace;background:transparent;color:inherit;border:1px solid var(--line);border-radius:8px">${esc(S.bk)}</textarea>`:''}</div><div class="card"><b>Erase everything</b><p class="mute" style="margin:4px 0 10px">Deletes your workouts, logs and body entries from this device.</p>${S.bke?`<div class="row" style="gap:8px"><button class="chip" data-bkeno="1" style="flex:1;padding:10px">Cancel</button><button class="chip cb" data-bkeyes="1" style="flex:1;padding:10px">Erase</button></div>`:`<button class="chip" data-bke="1">Erase all data…</button>`}</div>`}
+function dataSec(){return `<h2>Your data</h2><div class="card"><p class="mute" style="margin:0 0 10px">Everything you log is saved on this device only, separately for each profile. Make a backup to keep a copy or move to a new phone.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="chip cb" data-bkx="1">Save a backup</button><label class="chip" style="cursor:pointer">Restore a backup<input type="file" accept=".json,application/json" data-bki="1" style="display:none"></label></div><div class="mute" style="margin-top:12px;font-size:13px">Or paste a backup here to restore it:</div><textarea data-bkp="1" rows="3" placeholder="Paste backup text" style="width:100%;box-sizing:border-box;margin-top:4px;font:12px monospace;background:transparent;color:inherit;border:1px solid var(--line);border-radius:8px">${esc(S.bkp||'')}</textarea><button class="chip" data-bkr="1" style="margin-top:6px">Restore from text</button>${S.bkm?`<div class="mute" style="margin-top:8px;font-size:13px">${esc(S.bkm)}</div>`:''}${S.bk?`<textarea readonly rows="4" style="width:100%;box-sizing:border-box;margin-top:8px;font:12px monospace;background:transparent;color:inherit;border:1px solid var(--line);border-radius:8px">${esc(S.bk)}</textarea>`:''}</div><div class="card"><b>Erase everything</b><p class="mute" style="margin:4px 0 10px">Deletes this profile’s workouts, logs and body entries.</p>${S.bke?`<div class="row" style="gap:8px"><button class="chip" data-bkeno="1" style="flex:1;padding:10px">Cancel</button><button class="chip cb" data-bkeyes="1" style="flex:1;padding:10px">Erase</button></div>`:`<button class="chip" data-bke="1">Erase all data…</button>`}</div>`}
 S.bke=false;S.bkp='';
 const restoreText=txt=>{try{const o=JSON.parse(txt);if(!o||o.app!='client-app'||!o.state)throw 0;applySnap(o.state);if(o.body){if(Array.isArray(o.body.bl))S.bl=o.body.bl;if(o.body.nut)Object.assign(S.nut,o.body.nut);if(Array.isArray(o.body.mods))S.mods=o.body.mods;saveBody()}if(o.acct){Object.assign(S.acct,o.acct);try{localStorage.setItem('clientAppAcct',JSON.stringify(S.acct))}catch(x){}}S.bkm='Backup restored.';S.bkp=''}catch(x){S.bkm='That isn’t a valid backup.'}S.bk=null};
 document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.bkp)S.bkp=e.target.value});
@@ -882,11 +887,37 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
  if(d.bkx){const j=JSON.stringify(bkObj());let ok=false;try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download='training-backup-'+today+'.json';document.body.appendChild(a);a.click();a.remove();ok=true}catch(x){}S.bk=j;S.bkm=ok?'Backup saved. If nothing downloaded, copy the text below and keep it somewhere safe.':'Copy the text below and keep it somewhere safe.'}
  else if(d.bkr){restoreText(S.bkp)}
  else if(d.bke){S.bke=true}else if(d.bkeno){S.bke=false}
- else if(d.bkeyes){['clientAppState','clientAppBody','clientAppAcct'].forEach(k=>{try{localStorage.removeItem(k)}catch(x){}});try{location.reload()}catch(x){}S.bke=false;S.bkm='Data erased. Reload the app to start fresh.'}
+ else if(d.bkeyes){const id=PRF.cur;['clientAppState:','clientAppBody:'].forEach(k=>{try{localStorage.removeItem(k+id)}catch(x){}});loadProfile(id);S.tab='acct';S.set=true;S.bkm='This profile’s data was erased.'}
  else ch=false;
  if(ch){const y=scrollY;render();scrollTo(0,y)}});
 document.addEventListener('change',e=>{if(!(e.target.dataset&&e.target.dataset.bki))return;const f=e.target.files&&e.target.files[0];if(!f)return;const rd=new FileReader();
  rd.onload=()=>{try{const o=JSON.parse(rd.result);if(!o||o.app!='client-app'||!o.state)throw 0;applySnap(o.state);if(o.body){if(Array.isArray(o.body.bl))S.bl=o.body.bl;if(o.body.nut)Object.assign(S.nut,o.body.nut);if(Array.isArray(o.body.mods))S.mods=o.body.mods;saveBody()}if(o.acct){Object.assign(S.acct,o.acct);try{localStorage.setItem('clientAppAcct',JSON.stringify(S.acct))}catch(x){}}S.bkm='Backup restored.'}catch(x){S.bkm='That file isn’t a valid backup.'}S.bk=null;render()};rd.readAsText(f)});
+/* ---- profiles ---- */
+const DEF=JSON.stringify(snap()),DEFNUT=JSON.stringify(S.nut);
+const loadProfile=id=>{
+ applySnap(JSON.parse(DEF));S.bl=[];Object.keys(S.nut).forEach(k=>delete S.nut[k]);Object.assign(S.nut,JSON.parse(DEFNUT));S.mods=[];
+ try{const b=JSON.parse(localStorage.getItem('clientAppBody:'+id)||'null');if(b){if(Array.isArray(b.bl))S.bl=b.bl;if(b.nut)Object.assign(S.nut,b.nut);if(Array.isArray(b.mods))S.mods=b.mods}}catch(e){}
+ try{applySnap(JSON.parse(localStorage.getItem('clientAppState:'+id)||'null'))}catch(e){}
+ PRF.cur=id;savePRF();S.acct.name=(PRF.list.find(p=>p.id==id)||{}).name||'';
+ const d=new Date();Object.assign(S,{ob:false,tab:'program',sel:today,wv:wsOf(today),cm:new Date(d.getFullYear(),d.getMonth(),1),wo:null,pat:null,ro:null,rw:null,set:false,wh:null,xp:null,lt:'w',mx:{},bx:{},lx:{},mp:null,mg:null,ax:null,xd:null,te:null,tadd:null,td:null,mq:null,cfin:false,cdel:false,bform:false,bk:null,bkm:'',bke:false,uc:null,video:null,ls:null})};
+const pfCount=id=>{try{const o=JSON.parse(localStorage.getItem('clientAppState:'+id)||'null');return o&&o.fin?Object.keys(o.fin).length:0}catch(e){return 0}};
+function pickScreen(){const L=PRF.list,del=S.pfd&&L.find(p=>p.id==S.pfd);
+ return `<div style="padding-top:8px"><h1>Who’s training?</h1><p class="sub">${L.length?'Choose a profile. Each profile keeps its own workouts, history and body log.':'Create a profile to get started. Each profile keeps its own workouts, history and body log.'}</p>
+ ${L.map(p=>{const n=pfCount(p.id);return `<div class="row" style="gap:8px;margin-bottom:8px;align-items:stretch"><button class="lib" data-pfsel="${p.id}" style="flex:1;margin:0"><span><b>${esc(p.name)}</b><span class="mute" style="display:block;font-weight:400;font-size:13px">${n} workout${n==1?'':'s'} completed</span></span><span class="mute">›</span></button><button class="chip ar" data-pfdel="${p.id}" aria-label="Delete ${esc(p.name)}">✕</button></div>`}).join('')}
+ <div class="card" style="margin-top:14px"><b>New profile</b><div class="row" style="gap:8px;margin-top:8px"><input data-pfname="1" maxlength="24" value="${esc(S.pfn)}" placeholder="Name" aria-label="Profile name" style="flex:1;min-width:0;box-sizing:border-box;height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit"><button class="chip cb" data-pfnew="1" style="padding:0 14px">Create</button></div>${S.pfe?`<div style="color:var(--bad,#c0392b);font-size:13px;margin-top:6px">${esc(S.pfe)}</div>`:''}</div></div>
+ ${del?`<div class="mo" role="dialog" aria-modal="true" aria-labelledby="pft"><div class="card" style="max-width:380px;width:100%;margin:0"><h2 id="pft" style="margin:0 0 6px">Delete profile?</h2><p class="mute" style="margin:0 0 12px">${esc(del.name)} and all of its workouts, history and body log will be permanently deleted from this device.</p><div class="row" style="gap:8px"><button class="chip" data-pfdno="1" style="flex:1;padding:10px">Cancel</button><button class="chip cb" data-pfdyes="${del.id}" style="flex:1;padding:10px">Delete</button></div></div></div>`:''}`}
+document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.pfname)S.pfn=e.target.value});
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;let ch=true;
+ if(d.switch){saveState();saveBody();S.ob=true;S.set=false;S.pfn='';S.pfe=''}
+ else if(!S.ob)return;
+ else if(d.pfsel){loadProfile(d.pfsel)}
+ else if(d.pfnew){const n=S.pfn.trim().replace(/\s+/g,' ');if(!n)S.pfe='Enter a name.';else if(PRF.list.some(p=>p.name.toLowerCase()==n.toLowerCase()))S.pfe='A profile with that name already exists.';else{const id='p'+Date.now().toString(36);PRF.list.push({id,name:n});savePRF();S.pfn='';S.pfe='';loadProfile(id)}}
+ else if(d.pfdel){S.pfd=d.pfdel}
+ else if(d.pfdno){S.pfd=null}
+ else if(d.pfdyes){const id=d.pfdyes;PRF.list=PRF.list.filter(p=>p.id!=id);['clientAppState:','clientAppBody:'].forEach(k=>{try{localStorage.removeItem(k+id)}catch(x){}});savePRF();S.pfd=null}
+ else ch=false;
+ if(ch){render();scrollTo(0,0)}});
 render();
 </script></body></html>
+
 
