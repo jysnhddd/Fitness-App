@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Training"><meta name="theme-color" content="#ffffff">
 <title>Client app prototype</title>
+<meta name="claude:search" content="A personal training app for lifting clients. Pick a profile, follow a four-week program block on a calendar, log loading and working sets for each exercise, add mods and quick notes, browse the movement and workout library, and review workout history, program blocks and body progress. Works like a mobile fitness tracker or workout log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -262,8 +263,13 @@ S.mods=[];S.xt={};S.mg=null;S.mgv='';S.mgErr='';
 const modsOf=(d,p)=>{const v=S.xt[d+'|'+p];return Array.isArray(v)?v:[]};
 const mkEq=(a,b)=>a.length==b.length&&a.every(x=>b.includes(x));
 const hasModPrev=(sel,p)=>{const nm=pickOf(sel,p)[0],m=modsOf(sel,p);return Object.keys(S.exd).some(k=>{const[h,q]=k.split('|');return S.exd[k]&&h<sel&&q&&PAT[q]&&pickOf(h,q)[0]==nm&&m.every(x=>modsOf(h,q).includes(x))})};
-const modUI=(sel,p)=>{const m=modsOf(sel,p),lk=patUsed(sel,p)||S.fin[sel];if(lk)return m.length?`<div class="mute" style="margin-top:8px">🔧 ${m.map(esc).join(' · ')}</div>`:'';
-return `<button class="chip" data-mgopen="${p}" aria-label="${m.length?'Change modifications':'Add modification'}" style="margin-top:8px;padding:2px 10px;font-size:13px;line-height:1.3;min-height:0;${m.length?'':'opacity:.6'}">🔧 ${m.length?m.map(esc).join(' · ')+' ›':'Add mod'}</button>${m.length&&!hasModPrev(sel,p)?`<div class="mute" style="font-size:12px;margin-top:4px">First time with ${m.length>1?'these mods':'this mod'}, so you’re seeing your unmodified numbers.</div>`:''}`};
+S.nt={};S.ntq=null;S.ntv='';
+const noteOf=(d,p)=>S.nt[d+'|'+p]||'';
+const noteLog=(sel,p)=>{const nm=pickOf(sel,p)[0];return Object.keys(S.nt).map(k=>{const[d,q]=k.split('|');return{d,q,t:S.nt[k]}}).filter(x=>x.d!=sel&&x.t&&PAT[x.q]&&pickOf(x.d,x.q)[0]==nm).sort((a,b)=>a.d<b.d?1:-1)};
+const modUI=(sel,p)=>{const m=modsOf(sel,p),lk=patUsed(sel,p)||S.fin[sel],n=noteOf(sel,p);
+ const nb=`<button class="chip" data-ntopen="${p}" aria-label="${n?'Edit note':'Add note'}" style="padding:2px 10px;font-size:13px;line-height:1.3;min-height:0;${n?'':'opacity:.6'}">📝 ${n?'Note ›':'Note'}</button>`;
+ const mb=lk?(m.length?`<span class="mute">🔧 ${m.map(esc).join(' · ')}</span>`:''):`<button class="chip" data-mgopen="${p}" aria-label="${m.length?'Change modifications':'Add modification'}" style="padding:2px 10px;font-size:13px;line-height:1.3;min-height:0;${m.length?'':'opacity:.6'}">🔧 ${m.length?m.map(esc).join(' · ')+' ›':'Add mod'}</button>`;
+ return `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px">${mb}${nb}</div>${!lk&&m.length&&!hasModPrev(sel,p)?`<div class="mute" style="font-size:12px;margin-top:4px">First time with ${m.length>1?'these mods':'this mod'}, so you’re seeing your unmodified numbers.</div>`:''}${n?`<div style="margin-top:6px;font-style:italic;font-size:14px">${esc(n)}</div>`:''}`};
 const pickIx=(day,p)=>{const v=S.pick[day+'|'+p];if(v!==undefined)return v;const w=S.plan[day]||S.hist[day];return +(S.pref[w+'|'+p]??(w=='F1'&&p=='hinge'?5:0))};
 const pickOf=(day,p)=>PAT[p][2][pickIx(day,p)]||PAT[p][2][0];
 const _prog=program;
@@ -504,7 +510,7 @@ setRows=function(day,p,m){
  return `<div class="srow hd"><span class="sl"></span><span class="hc">Load (lb)</span><span class="hc">Reps</span></div>`+rows.map(([t,r,pc],j)=>{
   const k=day+p+j,d=sp[j],n=rows.slice(0,j).filter(x=>x[0]==t).length+1,lab=(t=='L'?'Loading ':t=='W'?'Working ':'Technical ')+n;
   const lp=d.ld?fmtR(d.ld):'lb',rp=t=='T'?'reps':fmtR(d.rg);
-  return `<div class="srow"><span class="sl"><b class="${t=='W'?'w':''}">${lab}</b>${t=='T'?`<small>${r} of working weight</small>`:t=='L'?`<small>${pc} of working weight</small>`:t=='W'&&wk==1?`<small>Max effort, under control</small>`:''}</span><input class="wt ld" inputmode="decimal" data-ld="${k}" value="${esc(S.w[k])}" placeholder="${lp}" ${lk} aria-label="${mv} ${lab} load in pounds"><input class="wt rp" inputmode="numeric" data-rp="${k}" value="${esc(S.r[k])}" placeholder="${rp}" ${lk} aria-label="${mv} ${lab} reps"></div>`}).join('')};
+  return `<div class="srow"><span class="sl"><b class="${t=='W'?'w':''}">${lab}</b>${t=='T'?`<small>${r} of working weight</small>`:t=='L'?`<small>~${pc} of working weight</small>`:t=='W'&&wk==1?`<small>Max effort, under control</small>`:''}</span><input class="wt ld" inputmode="decimal" data-ld="${k}" value="${esc(S.w[k])}" placeholder="${lp}" ${lk} aria-label="${mv} ${lab} load in pounds"><input class="wt rp" inputmode="numeric" data-rp="${k}" value="${esc(S.r[k])}" placeholder="${rp}" ${lk} aria-label="${mv} ${lab} reps"></div>`}).join('')};
 S.exd={};
 const exMark=(day,p,past)=>past?(S.exd[day+'|'+p]?`<div class="exdone">✓ Finished</div>`:''):day==today?`<label class="exchk"><input type="checkbox" data-xf="${p}" ${S.exd[day+'|'+p]?'checked':''}><span>Exercise finished</span></label>`:'';
 document.addEventListener('change',e=>{const p=e.target.dataset.xf;if(!p)return;const k=S.sel+'|'+p;
@@ -552,13 +558,13 @@ S.xp=null;
 const exHist=nm=>{const g={};[S.w,S.r].forEach(o=>Object.keys(o).forEach(k=>{const day=k.slice(0,10),rest=k.slice(10),mm=rest.match(/^(.*?)(\d+)$/);if(!mm||!/^\d{4}-\d\d-\d\d$/.test(day)||!PAT[mm[1]])return;const p=mm[1],j=+mm[2];if(pickOf(day,p)[0]!==nm)return;const id=day+'|'+p;(g[id]=g[id]||{day,p,sets:{}}).sets[j]=1}));
  return Object.values(g).sort((a,b)=>a.day<b.day?1:-1).map(x=>{const out=isOut(x.day),fx=fxOf(x.day,x.p),pl=PLAN[wkOf(x.day)[0]]||[],cnt={};
   const sets=Object.keys(x.sets).map(Number).sort((a,b)=>a-b).map(j=>{const t=out?(fx[j]||'W'):(pl[j]?pl[j][0]:'W'),c=cnt[t]=(cnt[t]||0)+1,k=x.day+x.p+j,w=S.w[k],r=S.r[k];if(w==null&&r==null)return null;return{lab:(t=='L'?'Loading ':t=='W'?'Working ':'Technical ')+(out?'':c),w,r,t}}).filter(Boolean);
-  return{day:x.day,wid:S.plan[x.day]||S.hist[x.day],sets,mods:modsOf(x.day,x.p),done:!!S.exd[x.day+'|'+x.p]}}).filter(h=>h.sets.length)};
+  return{day:x.day,wid:S.plan[x.day]||S.hist[x.day],sets,mods:modsOf(x.day,x.p),note:noteOf(x.day,x.p),done:!!S.exd[x.day+'|'+x.p]}}).filter(h=>h.sets.length)};
 const exPage=()=>{const{p,i}=S.xp,P=PAT[p],m=P&&P[2][i];if(!m){S.xp=null;return libSeg()+movLib2()}
  const v=VIDEOS[EXV[p+'|'+i]],md=v&&v[3],h=exHist(m[0]);
  const med=md?(md.t=='v'?`<video src="${md.u}" controls playsinline style="width:100%;border-radius:10px;max-height:50vh"></video>`:`<img src="${md.u}" alt="" style="width:100%;border-radius:10px;max-height:50vh;object-fit:contain">`):`<button class="card" data-video="${EXV[p+'|'+i]}" style="width:100%;text-align:left;margin:0"><div class="thumb">▶ ${v[2]}</div><b>${esc(v[0])}</b><div class="mute">From the video library</div></button>`;
  return `<button class="chip" data-xpback="1">‹ Back to ${esc(P[0])}</button><h1 style="margin-top:14px">${esc(m[0])}</h1><p class="sub">${esc(P[0])}</p> ${VID?med:''}
  <h2>Description</h2><p style="margin:0">${esc(m[1]||'No description yet.')}</p>
- <h2>Exercise history</h2>${h.length?h.map(e=>`<div class="card"><div class="row"><b>${new Date(e.day+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</b><span class="mute">${e.mods.length?'🔧 '+e.mods.map(esc).join(' · ')+' · ':''}${e.wid&&WL[e.wid]?esc(WL[e.wid][0]):''}${e.done?'':' · in progress'}</span></div>${e.sets.map(s=>`<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><span class="${s.t=='W'?'w':'mute'}">${s.lab}</span><span>${s.w!=null&&s.w!==''?esc(s.w)+' lb':'—'} × ${s.r!=null&&s.r!==''?esc(s.r):'—'}</span></div>`).join('')}</div>`).join(''):`<div class="card mute">No sets logged for this exercise yet. Sets you log in workouts will show up here.</div>`}`};
+ <h2>Exercise history</h2>${h.length?h.map(e=>`<div class="card"><div class="row"><b>${new Date(e.day+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</b><span class="mute">${e.mods.length?'🔧 '+e.mods.map(esc).join(' · ')+' · ':''}${e.wid&&WL[e.wid]?esc(WL[e.wid][0]):''}${e.done?'':' · in progress'}</span></div>${e.sets.map(s=>`<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><span class="${s.t=='W'?'w':'mute'}">${s.lab}</span><span>${s.w!=null&&s.w!==''?esc(s.w)+' lb':'—'} × ${s.r!=null&&s.r!==''?esc(s.r):'—'}</span></div>`).join('')}${e.note?`<div style="margin-top:6px;font-style:italic;font-size:14px">${esc(e.note)}</div>`:''}</div>`).join(''):`<div class="card mute">No sets logged for this exercise yet. Sets you log in workouts will show up here.</div>`}`};
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||S.tab!='library')return;const d=t.dataset;
  if(d.xpg){const[p,i]=d.xpg.split('|');S.xp={p,i:+i}}else if(d.xpback){S.xp=null}else return;
  render();scrollTo(0,0)});
@@ -791,7 +797,19 @@ const mgBox=()=>{const q=S.mg;if(!q||S.tab!='program')return '';const sel=S.sel,
  <div class="row" style="gap:8px;margin-top:4px"><input data-mgnew="1" maxlength="30" value="${esc(S.mgv)}" placeholder="e.g. Matrix leg extension" style="flex:1;min-width:0;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font:inherit"><button class="chip cb" data-mgmake="1">Add</button></div>
  ${S.mgErr?`<div style="color:var(--bad,#c0392b);font-size:13px;margin-top:6px">${S.mgErr}</div>`:''}
  <div class="row" style="gap:8px;margin-top:12px"><button class="chip" data-mgclear="1" style="flex:1;padding:10px" ${cur.length?'':'disabled'}>Clear mods</button><button class="chip cb" data-mgdone="1" style="flex:1;padding:10px">Done</button></div></div></div>`};
-const _pTG=program;program=function(){return _pTG()+mgBox()};
+document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.ntx!==undefined)S.ntv=e.target.value});
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||S.tab!='program')return;const d=t.dataset,sel=S.sel;let ch=true;
+ if(d.ntopen){S.ntq={p:d.ntopen};S.ntv=noteOf(sel,d.ntopen)}
+ else if(d.ntcancel){S.ntq=null}
+ else if(d.ntsave&&S.ntq){const k=sel+'|'+S.ntq.p,v=S.ntv.trim();if(v)S.nt[k]=v;else delete S.nt[k];S.ntq=null}
+ else ch=false;
+ if(ch){const y=scrollY;render();scrollTo(0,y)}});
+const ntBox=()=>{const q=S.ntq;if(!q||S.tab!='program')return '';const sel=S.sel,nm=pickOf(sel,q.p)[0],lg=noteLog(sel,q.p);
+ return `<div class="mo" role="dialog" aria-modal="true" aria-labelledby="ntt"><div class="card" style="max-width:420px;width:100%;margin:0;max-height:80vh;overflow:auto"><h2 id="ntt" style="margin:0 0 6px">Note for ${esc(nm)}</h2><p class="mute" style="margin:0 0 8px">A quick note about today’s ${esc(nm)}.</p>
+ <textarea data-ntx="1" rows="3" maxlength="300" placeholder="e.g. Felt strong, elbow tweaky on the last set" aria-label="Note" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font:italic 15px/1.4 inherit">${esc(S.ntv)}</textarea>
+ <div class="row" style="gap:8px;margin-top:10px"><button class="chip" data-ntcancel="1" style="flex:1;padding:10px">Cancel</button><button class="chip cb" data-ntsave="1" style="flex:1;padding:10px">Save note</button></div>
+ <div class="mute" style="margin-top:14px;font-weight:600">Past notes</div>${lg.length?lg.map(x=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="mute" style="font-size:12px">${fmtD(x.d)}${modsOf(x.d,x.q).length?' · 🔧 '+modsOf(x.d,x.q).map(esc).join(' · '):''}</div><div style="font-style:italic">${esc(x.t)}</div></div>`).join(''):'<div class="mute" style="font-size:14px;margin-top:4px">No notes from earlier sessions yet.</div>'}</div></div>`};
+const _pTG=program;program=function(){return _pTG()+mgBox()+ntBox()};
 const mpBox=()=>{const q=S.mp;if(!q||S.ro!==S.sel)return '';const id=S.plan[S.sel],cur=exOrder(S.sel,id),av=p=>p==q.p||!cur.includes(p);
  return `<div class="mo" role="dialog" aria-modal="true" aria-labelledby="mpt"><div class="card" style="max-width:420px;width:100%;margin:0;max-height:80vh;overflow:auto"><h2 id="mpt" style="margin:0 0 6px">${q.p?'Change movement':'Add movement'}</h2><p class="mute" style="margin:0 0 8px">${q.p?'Replace '+PAT[q.p][0]+' with:':'Choose a movement to add to this session.'}</p>
  ${MGROUPS.map(([g,subs])=>{const bl=subs.map(([sn,sp])=>{const ps=sp.filter(av);return ps.length?`${sn?`<div class="mute" style="margin-top:6px;font-size:12px">${sn}</div>`:''}<div class="pk">${ps.map(p=>`<button class="chip" data-mpick="${p}" ${p==q.p?'disabled':''}>${PAT[p][0]}</button>`).join('')}</div>`:''}).join('');return bl?`<div class="mute" style="margin-top:10px;font-weight:600">${g}</div>${bl}`:''}).join('')}
@@ -866,7 +884,7 @@ function acDetail(d){const w=WL[S.plan[d]||S.hist[d]];
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||S.tab!='acct')return;const d=t.dataset;
  if(d.whv)S.wh=d.whv;else if(d.whback)S.wh=null;else return;render();scrollTo(0,0)});
 /* ---- saving everything on this device ---- */
-const SK=['plan','hist','fin','exd','w','r','pick','ord','fx','out','fsl','xt','ms','tpl','rgs','pref','code','lo','coach','wdone','xn'];
+const SK=['nt','plan','hist','fin','exd','w','r','pick','ord','fx','out','fsl','xt','ms','tpl','rgs','pref','code','lo','coach','wdone','xn'];
 const snap=()=>{const o={v:1};SK.forEach(k=>o[k]=S[k]);o.cx=[];Object.keys(PAT).forEach(p=>PAT[p][2].forEach(m=>{if(m.c)o.cx.push([p,m[0],m[1]])}));o.wln={};Object.keys(WL).forEach(k=>o.wln[k]=WL[k][0]);return o};
 const applySnap=o=>{if(!o||typeof o!='object')return false;
  SK.forEach(k=>{if(o[k]!==undefined&&o[k]!==null&&typeof o[k]==typeof S[k])S[k]=o[k]});
