@@ -261,7 +261,7 @@ S.pick={};S.pat=null;
 S.pref={};
 S.mods={};S.xt={};S.mg=null;S.mgv='';S.mgErr='';
 const modsFor=nm=>Array.isArray(S.mods[nm])?S.mods[nm]:[];
-const modsOf=(d,p)=>{const v=S.xt[d+'|'+p];if(!Array.isArray(v))return [];const L=modsFor(pickOf(d,p)[0]);return v.filter(x=>L.includes(x))};
+const modsOf=(d,p)=>[];
 const normMods=()=>{renMods();if(!Array.isArray(S.mods))return;const old=S.mods,o={};Object.keys(S.xt).forEach(k=>{const[d,q]=k.split('|');if(!PAT[q]||!Array.isArray(S.xt[k]))return;const nm=pickOf(d,q)[0];o[nm]=o[nm]||[];S.xt[k].forEach(x=>{if(old.includes(x)&&!o[nm].includes(x))o[nm].push(x)})});S.mods=o};
 const mkEq=(a,b)=>a.length==b.length&&a.every(x=>b.includes(x));
 const hasModPrev=(sel,p)=>{const nm=pickOf(sel,p)[0],m=modsOf(sel,p);return Object.keys(S.exd).some(k=>{const[h,q]=k.split('|');return S.exd[k]&&h<sel&&q&&PAT[q]&&pickOf(h,q)[0]==nm&&m.every(x=>modsOf(h,q).includes(x))})};
@@ -270,22 +270,38 @@ const noteOf=(d,p)=>S.nt[d+'|'+p]||'';
 const noteLog=(sel,p)=>{const nm=pickOf(sel,p)[0];return Object.keys(S.nt).map(k=>{const[d,q]=k.split('|');return{d,q,t:S.nt[k]}}).filter(x=>x.d!=sel&&x.t&&PAT[x.q]&&pickOf(x.d,x.q)[0]==nm).sort((a,b)=>a.d<b.d?1:-1)};
 const modUI=(sel,p)=>{const m=modsOf(sel,p),lk=patUsed(sel,p)||S.fin[sel],n=noteOf(sel,p);
  const nb=`<button class="chip" data-ntopen="${p}" aria-label="${n?'Edit note':'Add note'}" style="padding:2px 10px;font-size:13px;line-height:1.3;min-height:0;${n?'':'opacity:.6'}">📝 ${n?'Note ›':'Note'}</button>`;
- const mb=lk?(m.length?`<span class="mute">🔧 ${m.map(esc).join(' · ')}</span>`:''):`<button class="chip" data-mgopen="${p}" aria-label="Mods and specs" style="padding:2px 10px;font-size:13px;line-height:1.3;min-height:0;${m.length?'':'opacity:.6'}">🔧 ${m.length?m.map(esc).join(' · ')+' ›':'Specs/Mods'}</button>`;
+ const mb='';
  return `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px">${mb}${nb}</div>${!lk&&m.length&&!hasModPrev(sel,p)?`<div class="mute" style="font-size:12px;margin-top:4px">First time with ${m.length>1?'these mods':'this mod'}, so you’re seeing your unmodified numbers.</div>`:''}${n?`<div style="margin-top:6px;font-style:italic;font-size:14px">${esc(n)}</div>`:''}`};
-const pickIx=(day,p)=>{const v=S.pick[day+'|'+p];if(v!==undefined)return v;const w=S.plan[day]||S.hist[day];return +(S.pref[w+'|'+p]??(w=='F1'&&p=='hinge'?4:0))};
-const pickOf=(day,p)=>PAT[p][2][pickIx(day,p)]||PAT[p][2][0];
+const NOEX=['Choose an exercise',''];
+const lastEx=(day,p)=>{let bd='',b=null;Object.keys(S.exd).forEach(k=>{const[d,q]=k.split('|');if(q==p&&S.exd[k]&&d<day&&d>bd&&S.pick[k]!==undefined&&PAT[p][2][S.pick[k]]){bd=d;b=S.pick[k]}});return b};
+const pickIx=(day,p)=>{const v=S.pick[day+'|'+p];if(v!==undefined)return v;const l=lastEx(day,p);return l==null?0:l};
+const pickOf=(day,p)=>PAT[p][2][pickIx(day,p)]||PAT[p][2][0]||NOEX;
+const hasEx=p=>PAT[p][2].length>0;
 const _prog=program;
 program=function(){
  if(S.pat)return patPage();
  const sel=S.sel,past=false,id=S.plan[sel];
  const h=_prog();if(!LPM[id])return h;
  const nm=WL[id][0],cut=h.indexOf('<h2>'+nm+'</h2>');if(cut<0)return h;
- return h.slice(0,cut)+`<h2>${nm}</h2>${weekBanner(sel)}<p class="sub" style="margin:-6px 0 12px">${past?'Movements you completed.':S.ro===sel?'Tap a movement name to change it. Reorder or remove movements below, or add new ones.':'Tap a movement to learn it or switch exercises.'}</p>${past?'':orderCtl(sel)}`+exOrder(sel,id).map((p,pi,arr)=>{const m=pickOf(sel,p);return `<div class="card"><div class="row" style="gap:12px">${VID?`<button class="mthumb" data-video="${EXV[p+'|'+pickIx(sel,p)]}" aria-label="Watch ${m[0]} demo">▶</button>`:''}<div style="flex:1;min-width:0">${S.ro===sel?`<div class="mvh" style="color:var(--ink)">${m[0]}</div><button class="pbtn mvb" data-mchg="${p}" ${patUsed(sel,p)?'disabled':''} aria-label="Change movement ${PAT[p][0]}">${PAT[p][0]}${patUsed(sel,p)?'':' ›'}</button>`:`<button class="pbtn mvb mvh" data-pat="${p}" ${S.exd[sel+'|'+p]?'disabled':''}>${m[0]}${S.exd[sel+'|'+p]?'':' ›'}</button>${S.ord[sel+'|'+id]?`<div class="mute">${PAT[p][0]}</div>`:slotUI(sel,id,p)}`}</div>${finCtl(sel,p,past)}</div>${modUI(sel,p)}${ucBox(sel,p)}${S.ro===sel&&!past?reBar(p,pi,arr.length,sel):''}${past?'':setRows(sel,p,m)}</div>`}).join('')+(S.ro===sel?`<button class="chip cb" data-xadd="1" style="margin:4px 0 12px">+ Add movement</button>`:'')};
+ return h.slice(0,cut)+`<h2>${nm}</h2>${weekBanner(sel)}<p class="sub" style="margin:-6px 0 12px">${past?'Movements you completed.':S.ro===sel?'Tap a movement name to change it. Reorder or remove movements below, or add new ones.':'Tap a movement to learn it or switch exercises.'}</p>${past?'':orderCtl(sel)}`+exOrder(sel,id).map((p,pi,arr)=>{const m=pickOf(sel,p);return `<div class="card"><div class="row" style="gap:12px">${VID?`<button class="mthumb" data-video="${EXV[p+'|'+pickIx(sel,p)]}" aria-label="Watch ${m[0]} demo">▶</button>`:''}<div style="flex:1;min-width:0">${S.ro===sel?`<button class="pbtn mvb mvh" data-pat="${p}" ${S.exd[sel+'|'+p]?'disabled':''} style="color:var(--ink)">${m[0]}${S.exd[sel+'|'+p]?'':' ›'}</button><button class="pbtn mvb" data-mchg="${p}" ${patUsed(sel,p)?'disabled':''} aria-label="Change movement ${PAT[p][0]}">${PAT[p][0]}${patUsed(sel,p)?'':' ›'}</button>`:`<button class="pbtn mvb mvh" data-pat="${p}" ${S.exd[sel+'|'+p]?'disabled':''}>${m[0]}${S.exd[sel+'|'+p]?'':' ›'}</button>${S.ord[sel+'|'+id]?`<div class="mute">${PAT[p][0]}</div>`:slotUI(sel,id,p)}`}</div>${finCtl(sel,p,past)}</div>${modUI(sel,p)}${ucBox(sel,p)}${S.ro===sel&&!past?reBar(p,pi,arr.length,sel):''}${past?'':setRows(sel,p,m)}</div>`}).join('')+(S.ro===sel?`<button class="chip cb" data-xadd="1" style="margin:4px 0 12px">+ Add movement</button>`:'')};
+S.nxn='';S.nxd='';S.nxe='';
 function patPage(){const p=S.pat,P=PAT[p],cur=pickOf(S.sel,p),v=VIDEOS[vi[p]];
  return `<button class="chip" data-back="1">‹ Back to workout</button><h1 style="margin-top:14px">${P[0]}</h1><p class="sub">${WL[S.pid][0]}</p>
- ${VID?`<button class="card" data-video="${vi[p]}" style="width:100%;text-align:left;margin-top:14px"><div class="thumb">▶ ${v[2]}</div><b>${v[0]}</b><div class="mute">From the video library</div></button>`:''}
+ ${VID&&v?`<button class="card" data-video="${vi[p]}" style="width:100%;text-align:left;margin-top:14px"><div class="thumb">▶ ${v[2]}</div><b>${v[0]}</b><div class="mute">From the video library</div></button>`:''}
  <h2>What to know</h2><div class="card">${P[1]}</div>
- <h2>Choose your movement</h2>${P[2].map((m,i)=>`<button class="lib" data-pick="${i}" aria-pressed="${m===cur}"><span><span>${m[0]}</span><span class="mute" style="display:block;font-weight:400">${m[1]}</span></span><span class="mute">${m===cur?'Selected':''}</span></button>`).join('')}`}
+ <h2>Choose your exercise</h2>${P[2].length?P[2].map((m,i)=>`<button class="lib" data-pick="${i}" aria-pressed="${m===cur}"><span><span>${esc(m[0])}</span>${m[1]?`<span class="mute" style="display:block;font-weight:400">${esc(m[1])}</span>`:''}</span><span class="mute">${m===cur?'Selected':''}</span></button>`).join(''):'<div class="note">You haven’t added any '+P[0]+' exercises yet. Create your first one below.</div>'}
+ <div class="card" style="margin-top:14px"><b>Create a new ${P[0]} exercise</b>
+ <label class="fld" style="margin-top:8px"><span>Name</span><input data-nxf="n" maxlength="50" value="${esc(S.nxn)}" placeholder="e.g. Hack Squat"></label>
+ <label class="fld"><span>Notes (optional)</span><textarea data-nxf="d" rows="2" maxlength="300" placeholder="Setup or coaching cues">${esc(S.nxd)}</textarea></label>
+ ${S.nxe?`<div style="color:var(--bad,#c0392b);font-size:13px;margin-bottom:6px">${S.nxe}</div>`:''}
+ <button class="chip cb" data-nxsave="1" style="width:100%;padding:10px">Save exercise</button></div>`}
+document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.nxf;if(!f)return;if(f=='n')S.nxn=e.target.value;else S.nxd=e.target.value});
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||S.tab!='program'||!S.pat)return;const d=t.dataset;
+ if(d.nxsave){const p=S.pat,name=S.nxn.trim().replace(/\s+/g,' ');
+  if(!name)S.nxe='Give the exercise a name.';
+  else if(PAT[p][2].some(m=>m[0].toLowerCase()==name.toLowerCase()))S.nxe='You already have a '+PAT[p][0]+' exercise with that name.';
+  else{const i=addCx(p,name,S.nxd.trim());if(!S.exd[S.sel+'|'+p])S.pick[S.sel+'|'+p]=i;S.nxn='';S.nxd='';S.nxe='';S.pat=null}
+  render();scrollTo(0,0)}});
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||S.tab!='program')return;const d=t.dataset;
  if(d.pat){S.pat=d.pat;S.pid=S.plan[S.sel];render();scrollTo(0,0)}else if(d.back){S.pat=null;render();scrollTo(0,0)}
  else if(d.pick!==undefined&&S.pat){S.pick[S.sel+'|'+S.pat]=+d.pick;const y=scrollY;render();scrollTo(0,y)}});
@@ -300,7 +316,7 @@ const wkOf=(k,id)=>{const w=wsOf(k),m=msOf(w)||S.ms[0],L=rowW(w);
  id=id||S.hist[k]||S.plan[k];let miss=0;
  for(let i=1;i<L;i++){const ws=addW(w,i-L);if(ws<wsOf(today)&&!Object.keys(S.hist).some(h=>S.hist[h]==id&&wsOf(h)==ws))miss++}
  return [Math.max(1,L-miss),m]};
-const weekBanner=k=>{const lb=rowW(wsOf(k)),sg=wkOf(k)[0];return `<div class="card"><div class="wkbar">${[1,2,3,4].map(i=>`<span class="${i==lb?'on':''}">Week ${i}</span>`).join('')}</div><b>${lb?'Week '+lb+' of 4':(msOf(wsOf(k))?WKN[0][0]:'No program block yet')}${sg==4?' · Deload':''}</b><div class="mute">${!lb&&!msOf(wsOf(k))?'Start a program block from the calendar to see your set structure.':WKN[sg][1]}</div></div>`};
+const weekBanner=k=>{const lb=rowW(wsOf(k)),sg=wkOf(k)[0];if(!lb)return `<div class="card"><b>Open workout</b><div class="mute">Loading sets build up to your working sets. Add or remove sets on any exercise (at least 1 loading and 1 working set). Your suggested numbers come from the last time you did each exercise.</div></div>`;return `<div class="card"><div class="wkbar">${[1,2,3,4].map(i=>`<span class="${i==lb?'on':''}">Week ${i}</span>`).join('')}</div><b>${lb?'Week '+lb+' of 4':(msOf(wsOf(k))?WKN[0][0]:'No program block yet')}${sg==4?' · Deload':''}</b><div class="mute">${!lb&&!msOf(wsOf(k))?'Start a program block from the calendar to see your set structure.':WKN[sg][1]}</div></div>`};
 const winp=(id,v)=>`<input class="wt" inputmode="decimal" data-w="${id}" value="${v??''}" placeholder="lb" aria-label="Weight in pounds">`;
 function setRows(day,p,m){
  const [wk,cyc]=wkOf(day),rows=PLAN[wk],ww=S.ww[cyc+'|'+m[0]],r5=x=>Math.round(x/5)*5;
@@ -341,7 +357,7 @@ program=function(){
  if(S.pat)return patPage();
  const sel=S.sel,past=false,id=S.plan[sel],h=_p2(),c=cutAt(h);
  const lab=new Date(sel+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
- if(S.wo&&id)return `<button class="chip" data-woback="1">‹ Back to program</button><h1 style="margin-top:14px">${lab}</h1>`+finBanner(sel)+h.slice(c)+finSesBox(sel)+delBox();
+ if(S.wo&&id)return `<button class="chip" data-woback="1">‹ Back</button><h1 style="margin-top:14px">${lab}</h1>`+finBanner(sel)+h.slice(c)+finSesBox(sel)+delBox();
  const card=id?`<div class="card" style="margin-top:12px"><button class="pbtn" data-wo="1"><div><h3>${WL[id][0]}</h3><div class="mute">${past||S.hist[sel]?'Completed':'Scheduled'}</div></div><span class="mute">${sel==today&&!S.hist[sel]?'Start ›':'Open ›'}</span></button></div>`:'';
  const li=h.indexOf('<h2>Workout library</h2>');
  return gearBar()+h.slice(0,li)+cycCard2()+card+schedSec(sel,id,past)};
@@ -428,7 +444,7 @@ const tplEditor=k=>{if(slotWk(k))return slotEditor(k);const o=tplOrder(k),cust=k
 <label class="fld" style="margin-top:10px"><span>Name</span><input data-tn="${k}" value="${esc(nm)}" maxlength="28"></label>
 <label class="fld"><span>Calendar tag (up to 3 characters)</span><input data-tc="${k}" value="${esc(S.code[k]||k)}" maxlength="3"></label>
 <div class="mute" style="margin:2px 0 8px">Movements, top to bottom. “Working-set reps” is the range you work in before adding weight. Changes apply to the workout going forward; finished exercises keep their numbers.</div>
-${o.length?o.map((p,i,a)=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row"><span>${i+1}. ${PAT[p][0]}</span><span><button class="chip ar" data-tm="${k}|${p}" data-dir="-1" ${i==0?'disabled':''} aria-label="Move ${PAT[p][0]} up">▲</button> <button class="chip ar" data-tm="${k}|${p}" data-dir="1" ${i==a.length-1?'disabled':''} aria-label="Move ${PAT[p][0]} down">▼</button> <button class="chip ar" data-trm="${k}|${p}" aria-label="Remove ${PAT[p][0]}">✕</button></span></div><label class="row" style="margin-top:6px"><span class="mute">Working-set reps</span><select class="rsel" data-trr="${k}|${p}" aria-label="${PAT[p][0]} working-set reps">${RRS.map(r=>`<option value="${r}" ${rrOf(k,p)==r?'selected':''}>${r}${r=='5–10'?' (standard)':''}</option>`).join('')}</select></label><label class="row" style="margin-top:6px"><span class="mute">Preferred exercise</span><select class="rsel" data-tpf="${k}|${p}" aria-label="${PAT[p][0]} preferred exercise">${PAT[p][2].map((m,xi)=>`<option value="${xi}" ${(+S.pref[k+'|'+p]||0)==xi?'selected':''}>${m[0]}</option>`).join('')}</select></label></div>`).join(''):'<div class="note" style="margin:6px 0">No movements in this workout.</div>'}
+${o.length?o.map((p,i,a)=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row"><span>${i+1}. ${PAT[p][0]}</span><span><button class="chip ar" data-tm="${k}|${p}" data-dir="-1" ${i==0?'disabled':''} aria-label="Move ${PAT[p][0]} up">▲</button> <button class="chip ar" data-tm="${k}|${p}" data-dir="1" ${i==a.length-1?'disabled':''} aria-label="Move ${PAT[p][0]} down">▼</button> <button class="chip ar" data-trm="${k}|${p}" aria-label="Remove ${PAT[p][0]}">✕</button></span></div><label class="row" style="margin-top:6px"><span class="mute">Working-set reps</span><select class="rsel" data-trr="${k}|${p}" aria-label="${PAT[p][0]} working-set reps">${RRS.map(r=>`<option value="${r}" ${rrOf(k,p)==r?'selected':''}>${r}${r=='5–10'?' (standard)':''}</option>`).join('')}</select></label></div>`).join(''):'<div class="note" style="margin:6px 0">No movements in this workout.</div>'}
 ${S.tadd===k?(av.length?MGROUPS.map(([g,subs])=>{const bl=subs.map(([sn,sp])=>{const ps=sp.filter(p=>av.includes(p));return ps.length?`${sn?`<div class="mute" style="margin-top:6px;font-size:12px">${sn}</div>`:''}<div class="pk">${ps.map(p=>`<button class="chip" data-tadd="${k}|${p}">+ ${PAT[p][0]}</button>`).join('')}</div>`:''}).join('');return bl?`<div class="mute" style="margin-top:10px;font-weight:600">${g}</div>${bl}`:''}).join(''):'<div class="mute" style="margin-top:8px">Every movement is already in this workout.</div>'):''}
 ${S.td===k?(wUsed(k)?`<div class="card" style="border-color:var(--red);margin:10px 0 0"><b>Can’t delete yet</b><div class="mute" style="margin:4px 0 12px">This workout is on your calendar. Remove those days first.</div><button class="chip" data-tdelno="1">OK</button></div>`:`<div class="card" style="border-color:var(--red);margin:10px 0 0"><b>Delete ${esc(nm)}?</b><div class="mute" style="margin:4px 0 12px">This removes the template. It can’t be undone.</div><div class="row"><button class="chip" data-tdelno="1" style="flex:1;padding:10px">Cancel</button><button class="chip delyes" data-tdelyes="${k}" style="flex:1;padding:10px">Delete</button></div></div>`):''}
 <div class="row" style="margin-top:12px;flex-wrap:wrap"><span><button class="chip" data-tdup="${k}">Duplicate</button> ${cust?`<button class="chip del" data-tdel="${k}">Delete</button>`:`<button class="chip" data-trs="${k}" ${S.tpl[k]||Object.keys(S.rgs).some(x=>x.startsWith(k+'|'))||Object.keys(S.pref).some(x=>x.startsWith(k+'|'))?'':'disabled'}>Restore to default</button>`}</span><button class="chip cb" data-tdone="1" aria-pressed="true">Done</button></div></div>`};
@@ -490,16 +506,18 @@ const isAs=mv=>/^Assisted /.test(mv);
 const invP=s=>{const n=s.match(/\d+/g).map(x=>200-x).sort((a,b)=>a-b);return n.join('–')+'%'};
 const fmtR=a=>a[1]==null||a[0]==a[1]?''+a[0]:a[0]+'–'+a[1];
 S._mf=null;S._tg=[];
-const sessHas=(h,mv)=>Object.keys(PAT).find(p=>S.exd[h+'|'+p]&&pickOf(h,p)[0]==mv&&S._mf(modsOf(h,p)));
+const sessHas=(h,mv)=>(S._cp&&PAT[S._cp]?[S._cp]:Object.keys(PAT)).find(p=>S.exd[h+'|'+p]&&pickOf(h,p)[0]==mv&&S._mf(modsOf(h,p)));
 const prevOf=(mv,d,m)=>{const T=S._tg;S._mf=x=>T.every(y=>x.includes(y))&&(T.length>0||x.length==0);let r=prevOf0(mv,d,m);if(!r&&T.length){S._mf=x=>x.length==0;r=prevOf0(mv,d,m)}return r};
-const prevOf0=(mv,d,m)=>{const hs=Object.keys(S.hist).filter(h=>h<d&&msOf(wsOf(h))===m&&rowW(wsOf(h))>0).sort().reverse();for(const h of hs){const st=wkOf(h)[0];if(st==4||st==0)continue;const p=sessHas(h,mv);if(p)return{h,p,stage:st}}return null};
-function setPlan(mv,d,stage,m,RG){const[lo,hi]=RG||[5,10],AS=isAs(mv);
- const rows=PLAN[stage];
- if(stage==4){const pv=prevOf(mv,d,m);let ww=null;if(pv){const ls=PLAN[pv.stage].map(([t],j)=>t=='W'?num(S.w[pv.h+pv.p+j]):null).filter(x=>x!=null);if(ls.length)ww=AS?Math.min(...ls):Math.max(...ls)}
+const LSCH={1:[['3–6','80–85%']],2:[['5–10','50%'],['3–6','80–85%']],3:[['5–10','50%'],['3–6','80–85%'],['1–2','90–95%']],4:[['5–10','50%'],['4–8','60–70%'],['3–6','80–85%'],['1–2','90–95%']]};
+const oRows=(day,p)=>{const a=fxOf(day,p),nl=Math.max(1,a.filter(x=>x=='L').length),sch=LSCH[Math.min(nl,4)].concat(Array(Math.max(0,nl-4)).fill(['1–2','90–95%']));let li=0;return a.map(t=>t=='L'?['L',sch[li][0],sch[li++][1]]:['W','5–10'])};
+const prevOf0=(mv,d,m)=>{const hs=Object.keys(S.hist).filter(h=>h<d).sort().reverse();for(const h of hs){const p=sessHas(h,mv);if(!p)continue;let rows,stage;if(rowW(wsOf(h))>0){const st=wkOf(h)[0];if(st==4||st==0)continue;rows=PLAN[st];stage=st}else{rows=oRows(h,p);stage='o'}if(rows.some(r=>r[0]=='W'))return{h,p,stage,rows}}return null};
+function setPlan(mv,d,stage,m,RG,rowsOv){const[lo,hi]=RG||[5,10],AS=isAs(mv);
+ const rows=rowsOv||PLAN[stage];
+ if(stage==4){const pv=prevOf(mv,d,m);let ww=null;if(pv){const ls=(pv.rows||PLAN[pv.stage]).map(([t],j)=>t=='W'?num(S.w[pv.h+pv.p+j]):null).filter(x=>x!=null);if(ls.length)ww=AS?Math.min(...ls):Math.max(...ls)}
   return rows.map(([t,r])=>{const[a0,b0]=r.replace('%','').split('–').map(Number),a=AS?200-a0:a0,b=b0?(AS?200-b0:b0):null;return{t,ld:ww==null?null:[r5(ww*a/100),b?r5(ww*b/100):null]}})}
  const pv=prevOf(mv,d,m),pctL=(w,s)=>{const[a0,b0]=s.replace('%','').split('–').map(Number),a=AS?200-a0:a0,b=b0?(AS?200-b0:b0):null;return[r5(w*a/100),b?r5(w*b/100):null]};
  const ws=[];let base=null;
- if(pv){const pk=pv.h+pv.p,pwi=PLAN[pv.stage].map((x,j)=>x[0]=='W'?j:-1).filter(j=>j>=0),PW=pwi.length,NW=rows.filter(x=>x[0]=='W').length;
+ if(pv){const pk=pv.h+pv.p,pwi=(pv.rows||PLAN[pv.stage]).map((x,j)=>x[0]=='W'?j:-1).filter(j=>j>=0),PW=pwi.length,NW=rows.filter(x=>x[0]=='W').length;
   for(let k=0;k<NW;k++){const ex=k<PW,pj=pwi[Math.min(k,PW-1)],L=num(S.w[pk+pj]),R=num(S.r[pk+pj]);let rg=[lo,hi],ld=L==null?null:AS?[Math.max(0,L-5),L]:[L,L+5];
    if(R!=null){if(ex){if(R>=hi){if(L!=null)ld=AS?[Math.max(0,L-10),Math.max(0,L-5)]:[L+5,L+10]}else rg=[Math.max(lo,R),hi]}else rg=[lo,Math.min(hi,Math.max(lo,R))]}
    ws.push({t:'W',rg,ld})}
@@ -573,7 +591,7 @@ return `<div style="padding:12px 0;border-top:1px solid var(--line)"><b>New exer
 ${S.axErr?`<div style="color:var(--bad,#c0392b);font-size:13px;margin-top:8px">${S.axErr}</div>`:''}
 <div class="row" style="gap:8px;margin-top:12px"><button class="chip" data-axcancel="1" style="flex:1;padding:10px">Cancel</button><button class="chip cb" data-axsave="1" style="flex:1;padding:10px">Save exercise</button></div></div>`};
 const adBox=()=>{const q=S.ad;if(!q||!PAT[q.p]||!PAT[q.p][2][q.i])return '';const m=PAT[q.p][2][q.i],used=Object.keys(S.pick).some(k=>k.split('|')[1]==q.p&&S.pick[k]==q.i);return `<div class="mo" role="dialog" aria-modal="true" aria-labelledby="adt"><div class="card" style="max-width:380px;width:100%;margin:0"><h2 id="adt" style="margin:0 0 6px">Confirm delete</h2>${used?`<p class="mute" style="margin:0 0 12px">${esc(m[0])} has been used in a workout, so it can’t be deleted.</p><button class="chip" data-adno="1" style="width:100%;padding:10px">OK</button>`:`<p class="mute" style="margin:0 0 12px">Delete ${esc(m[0])}? It will no longer be available for ${esc(PAT[q.p][0])}.</p><div class="row" style="gap:8px"><button class="chip" data-adno="1" style="flex:1;padding:10px">Cancel</button><button class="chip cb" data-adyes="1" style="flex:1;padding:10px">Delete</button></div>`}</div></div>`};
-const movCard=p=>{const P=PAT[p],open=!!S.mx[p],k=Object.keys(LPM).find(x=>LPM[x].includes(p));return `<div class="lw"><button class="lib" data-mx="${p}" aria-expanded="${open}"><span><span>${P[0]}</span><span class="mute" style="display:block;font-weight:400">${k?WL[k][0]+' · ':''}${P[2].length} exercises</span></span><span class="mute">${open?'▴':'▾'}</span></button>${open?`<div style="padding:0 14px 6px">${P[2].map((m,i)=>`<div class="row" style="gap:12px;padding:10px 0;border-top:1px solid var(--line)">${VID?`<button class="mthumb" data-video="${EXV[p+'|'+i]}" aria-label="Watch ${m[0]} tutorial">▶</button>`:''}<button data-xpg="${p}|${i}" aria-label="Open ${esc(m[0])}" style="flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer"><b>${esc(m[0])} <span class="mute">›</span></b><div class="mute">${esc(m[1])}</div></button>${m.c?`<button class="chip" data-xdel2="${p}|${i}" aria-label="Delete ${esc(m[0])}">Delete</button>`:''}</div>`).join('')}</div>`:''}</div>`};
+const movCard=p=>{const P=PAT[p],open=!!S.mx[p],k=Object.keys(LPM).find(x=>LPM[x].includes(p));return `<div class="lw"><button class="lib" data-mx="${p}" aria-expanded="${open}"><span><span>${P[0]}</span><span class="mute" style="display:block;font-weight:400">${k?WL[k][0]+' · ':''}${P[2].length} exercises</span></span><span class="mute">${open?'▴':'▾'}</span></button>${open?`<div style="padding:0 14px 6px">${P[2].map((m,i)=>`<div class="row" style="gap:12px;padding:10px 0;border-top:1px solid var(--line)">${VID?`<button class="mthumb" data-video="${EXV[p+'|'+i]}" aria-label="Watch ${m[0]} tutorial">▶</button>`:''}<button data-xpg="${p}|${i}" aria-label="Open ${esc(m[0])}" style="flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer"><b>${esc(m[0])} <span class="mute">›</span></b><div class="mute">${esc(m[1])}</div></button>${m.c?`<button class="chip" data-xdel2="${p}|${i}" aria-label="Delete ${esc(m[0])}">Delete</button>`:''}</div>`).join('')}${P[2].length?'':'<div class="mute" style="padding:10px 0">No exercises yet. Create your first one below.</div>'}${S.ax&&S.ax.p==p?addEx():`<button class="chip cb" data-axnew="${p}" style="margin:8px 0 6px">+ New exercise</button>`}</div>`:''}</div>`};
 const movLib2=()=>`<h1>Movement library</h1><p class="sub">Every movement type, with the exercises you can choose for it.</p>${MGROUPS.map(([g,subs])=>`<h2>${g}</h2>${subs.map(([s,ps])=>`${s?`<div class="mute" style="font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin:12px 0 6px">${s}</div>`:''}${ps.map(movCard).join('')}`).join('')}`).join('')}`;
 S.xp=null;
 const exHist=nm=>{const g={};[S.w,S.r].forEach(o=>Object.keys(o).forEach(k=>{const day=k.slice(0,10),rest=k.slice(10),mm=rest.match(/^(.*?)(\d+)$/);if(!mm||!/^\d{4}-\d\d-\d\d$/.test(day)||!PAT[mm[1]])return;const p=mm[1],j=+mm[2];if(pickOf(day,p)[0]!==nm)return;const id=day+'|'+p;(g[id]=g[id]||{day,p,sets:{}}).sets[j]=1}));
@@ -612,7 +630,7 @@ S.fin={};S.cfin=false;
 const startedD=d=>!!S.plan[d]&&[S.w,S.r,S.exd].some(o=>Object.keys(o).some(k=>k.startsWith(d)&&(o!==S.w&&o!==S.r||String(o[k]).trim()!=='')));
 const inProg=()=>Object.keys(S.plan).filter(d=>startedD(d)&&!S.fin[d]).sort()[0]||null;
 const lockedOut=d=>{const ip=inProg();return !!ip&&ip!==d};
-const finBanner=sel=>{const ip=inProg();return (isOut(sel)?`<div class="mute" style="margin:-4px 0 10px">Workout outside a program block · add as many loading or working sets as you like.</div>`:'')+(ip&&ip!==sel?`<div class="card" style="border-color:var(--acc)"><b>Finish your ${WL[S.plan[ip]][0]} session first</b><div class="mute" style="margin:4px 0 10px">Your session from ${new Date(ip+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})} is still in progress. Mark it complete before starting another.</div><button class="chip cb" data-goip="${ip}">Go to that session</button></div>`:'')};
+const finBanner=sel=>{const ip=inProg();return (isOut(sel)?`<div class="mute" style="margin:-4px 0 10px">Outside a program block · add or remove sets on each exercise.</div>`:'')+(ip&&ip!==sel?`<div class="card" style="border-color:var(--acc)"><b>Finish your ${WL[S.plan[ip]][0]} session first</b><div class="mute" style="margin:4px 0 10px">Your session from ${new Date(ip+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})} is still in progress. Mark it complete before starting another.</div><button class="chip cb" data-goip="${ip}">Go to that session</button></div>`:'')};
 const finSesBox=sel=>{if(S.fin[sel])return `<div class="card" style="margin-top:18px;border-color:var(--ok)"><b style="color:var(--ok)">✓ Session complete</b><div class="mute">This workout is in your log.</div></div>`;
  if(S.cfin)return `<div class="card" style="margin-top:18px"><b>Finish this session?</b><div class="mute" style="margin:4px 0 12px">This adds the workout to your log as complete and locks the numbers you entered.</div><div class="row"><button class="chip" data-finno="1" style="flex:1;padding:10px">Cancel</button><button class="chip cb" data-finyes="1" aria-pressed="true" style="flex:1;padding:10px">Finish</button></div></div>`;
  const ok=startedD(sel)&&!lockedOut(sel);
@@ -661,7 +679,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  const y=scrollY;render();scrollTo(0,y)});
 S.out={};S.fx={};S.mq=null;
 const isOut=d=>!!S.out[d]&&!rowW(wsOf(d));
-const fxOf=(d,p)=>S.fx[d+'|'+p]||['W','W','W'];
+const fxOf=(d,p)=>S.fx[d+'|'+p]||['L','L','L','W','W'];
 const freeRows=(day,p,m)=>{const a=fxOf(day,p),mv=m[0],lk=S.exd[day+'|'+p]||S.fin[day]||lockedOut(day),dis=lk?'disabled':'';
  return `<div class="srow hd"><span class="sl"></span><span class="hc">Load (lb)</span><span class="hc">Reps</span></div>`+a.map((t,j)=>{const k=day+p+j,n=a.slice(0,j).filter(x=>x==t).length+1,lab=(t=='L'?'Loading ':'Working ')+n;
   return `<div class="srow"><span class="sl"><b class="${t=='W'?'w':''}">${lab}</b></span><input class="wt ld" inputmode="decimal" data-ld="${k}" value="${esc(S.w[k])}" placeholder="lb" ${dis} aria-label="${mv} ${lab} load in pounds"><input class="wt rp" inputmode="numeric" data-rp="${k}" value="${esc(S.r[k])}" placeholder="reps" ${dis} aria-label="${mv} ${lab} reps"></div>`}).join('')+
@@ -906,13 +924,31 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
  if(d.whv)S.wh=d.whv;else if(d.whback)S.wh=null;else return;render();scrollTo(0,0)});
 /* ---- saving everything on this device ---- */
 const SK=['nt','plan','hist','fin','exd','w','r','pick','ord','fx','out','fsl','xt','ms','tpl','rgs','pref','code','lo','coach','wdone','xn'];
-const snap=()=>{const o={v:1,xv:5};SK.forEach(k=>o[k]=S[k]);o.cx=[];Object.keys(PAT).forEach(p=>PAT[p][2].forEach(m=>{if(m.c)o.cx.push([p,m[0],m[1]])}));o.wln={};Object.keys(WL).forEach(k=>o.wln[k]=WL[k][0]);return o};
+const snap=()=>{const o={v:1,xv:6};SK.forEach(k=>o[k]=S[k]);o.cx=[];Object.keys(PAT).forEach(p=>PAT[p][2].forEach(m=>{if(m.c)o.cx.push([p,m[0],m[1]])}));o.wln={};Object.keys(WL).forEach(k=>o.wln[k]=WL[k][0]);return o};
+const LEG={};Object.keys(PAT).forEach(p=>LEG[p]=PAT[p][2].map(m=>[m[0],m[1]]));
+Object.keys(PAT).forEach(p=>{PAT[p][2]=[]});
+const addCx=(p,n,d)=>{const ex=[n,d||''];ex.c=true;PAT[p][2].push(ex);const i=PAT[p][2].length-1;EXV[p+'|'+i]=VIDEOS.push([n+': how to perform it','Exercise','—'])-1;return i};
+const legacy6=()=>{
+ const keys=new Set();
+ [S.exd,S.xt,S.nt,S.pick].forEach(o=>Object.keys(o).forEach(k=>{const[d,q]=k.split('|');if(/^\d{4}-\d\d-\d\d$/.test(d)&&PAT[q])keys.add(d+'|'+q)}));
+ [S.w,S.r].forEach(o=>Object.keys(o).forEach(k=>{const d=k.slice(0,10);if(!/^\d{4}-\d\d-\d\d$/.test(d))return;const mm=k.slice(10).match(/^(.*?)(\d+)$/);if(mm&&PAT[mm[1]])keys.add(d+'|'+mm[1])}));
+ const oldIx={},used={};
+ keys.forEach(k=>{const[d,q]=k.split('|'),w=S.plan[d]||S.hist[d];let v=S.pick[k];if(v===undefined)v=+(S.pref[w+'|'+q]??(w=='F1'&&q=='hinge'?4:0));oldIx[k]=v;(used[q]=used[q]||new Set()).add(v)});
+ const oldArr={};Object.keys(PAT).forEach(q=>{oldArr[q]=PAT[q][2];PAT[q][2]=[]});
+ const map={};
+ Object.keys(PAT).forEach(q=>{map[q]={};oldArr[q].forEach((m,i)=>{if(m.c||(used[q]&&used[q].has(i)))map[q][i]=addCx(q,m[0],m[1])})});
+ keys.forEach(k=>{const q=k.split('|')[1],v=oldIx[k],nv=map[q][v]!==undefined?map[q][v]:map[q][0];if(nv!==undefined)S.pick[k]=nv;else delete S.pick[k]});
+ Object.keys(S.xt).forEach(k=>{const m=S.xt[k],[d,q]=k.split('|');if(!PAT[q]||!Array.isArray(m)||!m.length||S.pick[k]===undefined)return;const base=PAT[q][2][S.pick[k]];if(!base)return;const nm=base[0]+' ('+m.join(', ')+')';let ix=PAT[q][2].findIndex(x=>x[0].toLowerCase()==nm.toLowerCase());if(ix<0)ix=addCx(q,nm,base[1]);S.pick[k]=ix});
+ S.xt={};S.pref={};
+ Object.keys(S.out).forEach(d=>{if(!S.out[d]||rowW(wsOf(d))>0)return;keys.forEach(k=>{if(k.slice(0,10)==d&&!S.fx[k])S.fx[k]=['W','W','W']})})};
 const applySnap=o=>{if(!o||typeof o!='object')return false;
  SK.forEach(k=>{if(o[k]!==undefined&&o[k]!==null&&typeof o[k]==typeof S[k])S[k]=o[k]});
+ const lg=!o.xv||o.xv<6;
+ Object.keys(PAT).forEach(p=>{PAT[p][2]=lg?LEG[p].map(m=>m.slice()):[]});
+ (o.cx||[]).forEach(([p,n,d])=>{if(PAT[p])addCx(p,n,d)});
  if(!o.xv||o.xv<2)remapEx();else{if(o.xv==2)shiftSq();if(o.xv<4)shiftVp();if(o.xv<5)remapEx(['hrow'])}
- Object.keys(PAT).forEach(p=>{const a=PAT[p][2];while(a.length&&a[a.length-1].c)a.pop()});
- (o.cx||[]).forEach(([p,n,d])=>{if(!PAT[p])return;const ex=[n,d];ex.c=true;PAT[p][2].push(ex);EXV[p+'|'+(PAT[p][2].length-1)]=VIDEOS.push([n+': how to perform it','Exercise','—'])-1});
- if(o.wln){Object.keys(WL).forEach(k=>{if(!S.lo.includes(k)){delete WL[k];delete LPM[k]}});S.lo.forEach(k=>{if(o.wln[k]){if(!WL[k]){WL[k]=[o.wln[k],[]];LPM[k]=[]}else WL[k][0]=o.wln[k]}})}
+ if(lg)legacy6();
+ if(o.wln){Object.keys(WL).forEach(k=>{if(!S.lo.includes(k)&&!/^Z/.test(k)){delete WL[k];delete LPM[k]}});S.lo.forEach(k=>{if(o.wln[k]){if(!WL[k]){WL[k]=[o.wln[k],[]];LPM[k]=[]}else WL[k][0]=o.wln[k]}})}
  return true};
 const saveState=()=>{if(S.ob||!PRF.cur)return;try{localStorage.setItem('clientAppState:'+PRF.cur,JSON.stringify(snap()))}catch(e){}};
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
@@ -939,7 +975,7 @@ const loadProfile=id=>{
  try{const b=JSON.parse(localStorage.getItem('clientAppBody:'+id)||'null');if(b){if(Array.isArray(b.bl))S.bl=b.bl;if(b.nut)Object.assign(S.nut,b.nut);if(b.mods&&typeof b.mods=='object')S.mods=b.mods}}catch(e){}
  try{applySnap(JSON.parse(localStorage.getItem('clientAppState:'+id)||'null'))}catch(e){}
  normMods();PRF.cur=id;savePRF();S.acct.name=(PRF.list.find(p=>p.id==id)||{}).name||'';
- const d=new Date();Object.assign(S,{ob:false,tab:'program',sel:today,wv:wsOf(today),cm:new Date(d.getFullYear(),d.getMonth(),1),wo:null,pat:null,ro:null,rw:null,set:false,wh:null,xp:null,lt:'w',mx:{},bx:{},lx:{},mp:null,mg:null,ax:null,xd:null,te:null,tadd:null,td:null,mq:null,cfin:false,cdel:false,bform:false,bk:null,bkm:'',bke:false,uc:null,video:null,ls:null})};
+ const d=new Date();Object.assign(S,{ob:false,tab:'program',sel:today,wv:wsOf(today),cm:new Date(d.getFullYear(),d.getMonth(),1),wo:null,pat:null,hm:null,sc:null,ro:null,rw:null,set:false,wh:null,xp:null,lt:'w',mx:{},bx:{},lx:{},mp:null,mg:null,ax:null,xd:null,te:null,tadd:null,td:null,mq:null,cfin:false,cdel:false,bform:false,bk:null,bkm:'',bke:false,uc:null,video:null,ls:null})};
 const pfCount=id=>{try{const o=JSON.parse(localStorage.getItem('clientAppState:'+id)||'null');return o&&o.fin?Object.keys(o.fin).length:0}catch(e){return 0}};
 function pickScreen(){const L=PRF.list,del=S.pfd&&L.find(p=>p.id==S.pfd);
  return `<div style="padding-top:8px"><h1>Who’s training?</h1><p class="sub">${L.length?'Choose a profile. Each profile keeps its own workouts, history and body log.':'Create a profile to get started. Each profile keeps its own workouts, history and body log.'}</p>
@@ -957,6 +993,72 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  else if(d.pfdyes){const id=d.pfdyes;PRF.list=PRF.list.filter(p=>p.id!=id);['clientAppState:','clientAppBody:'].forEach(k=>{try{localStorage.removeItem(k+id)}catch(x){}});savePRF();S.pfd=null}
  else ch=false;
  if(ch){render();scrollTo(0,0)}});
+/* ---- overhaul: exercise sets outside a block, home, start-workout flow ---- */
+const moveKeys=(day,p,from,delta)=>{[S.w,S.r].forEach(o=>{const n=(day+p).length,idx=Object.keys(o).filter(k=>k.startsWith(day+p)&&/^\d+$/.test(k.slice(n))).map(k=>+k.slice(n)).filter(j=>j>=from).sort((a,b)=>delta>0?b-a:a-b);idx.forEach(j=>{o[day+p+(j+delta)]=o[day+p+j];delete o[day+p+j]})})};
+const setHas=(day,p,j)=>[S.w,S.r].some(o=>String(o[day+p+j]??'').trim()!=='');
+const fxChange=(day,p,ty,dl)=>{const a=fxOf(day,p).slice();
+ if(dl>0){const idx=ty=='L'?a.lastIndexOf('L')+1:a.length;moveKeys(day,p,idx,1);a.splice(idx,0,ty)}
+ else{const idx=a.lastIndexOf(ty);if(a.filter(x=>x==ty).length<=1||setHas(day,p,idx))return;[S.w,S.r].forEach(o=>delete o[day+p+idx]);moveKeys(day,p,idx+1,-1);a.splice(idx,1)}
+ S.fx[day+'|'+p]=a};
+const setCtl=(day,p)=>{const a=fxOf(day,p),nl=a.filter(x=>x=='L').length,nw=a.length-nl,li=a.lastIndexOf('L'),wi=a.lastIndexOf('W');
+ const b=(ty,dl,txt,dis)=>`<button class="chip" data-fxs="${p}|${ty}|${dl}" ${dis?'disabled':''}>${txt}</button>`;
+ return `<div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap;margin-top:8px">${b('L',1,'+ Loading set',false)}${b('L',-1,'− Loading set',nl<=1||setHas(day,p,li))}${b('W',1,'+ Working set',false)}${b('W',-1,'− Working set',nw<=1||setHas(day,p,wi))}</div><div class="mute" style="font-size:12px;margin-top:4px">At least 1 loading set and 1 working set.</div>`};
+setRows=function(day,p,m){
+ if(!hasEx(p))return `<div class="note" style="margin-top:10px">No ${PAT[p][0]} exercises yet. Tap “Choose an exercise” above to create your first one.</div>`;
+ const out=rowW(wsOf(day))==0,[wk,cyc]=wkOf(day),mv=m[0],rows=out?oRows(day,p):PLAN[wk];if(!rows||!rows.length)return '';
+ S._tg=[];S._cp=p;let sp;try{sp=setPlan(mv,day,out?'o':wk,cyc,rgOf(day,p),out?rows:null)}finally{S._cp=null}
+ const lkd=S.exd[day+'|'+p]||S.fin[day]||lockedOut(day),lk=lkd?'disabled':'',AS=isAs(mv);
+ return `<div class="srow hd"><span class="sl"></span><span class="hc">${AS?'Assist (lb)':'Load (lb)'}</span><span class="hc">Reps</span></div>`+rows.map(([t,r,pc],j)=>{
+  const k=day+p+j,d=sp[j],n=rows.slice(0,j).filter(x=>x[0]==t).length+1,lab=(t=='L'?'Loading ':t=='W'?'Working ':'Technical ')+n;
+  const lp=d.ld?fmtR(d.ld):'lb',rp=t=='T'?'reps':fmtR(d.rg);
+  return `<div class="srow"><span class="sl"><b class="${t=='W'?'w':''}">${lab}</b>${t=='T'?`<small>${isAs(mv)?invP(r)+' of working assist':r+' of working weight'}</small>`:t=='L'?`<small>${AS?'~'+invP(pc)+' of working assist':'~'+pc+' of working weight'}</small>`:t=='W'&&!out&&wk==1?`<small>Max effort, under control</small>`:''}</span><input class="wt ld" inputmode="decimal" data-ld="${k}" value="${esc(S.w[k])}" placeholder="${lp}" ${lk} aria-label="${mv} ${lab} load in pounds"><input class="wt rp" inputmode="numeric" data-rp="${k}" value="${esc(S.r[k])}" placeholder="${rp}" ${lk} aria-label="${mv} ${lab} reps"></div>`}).join('')+(out&&!lkd?setCtl(day,p):'')};
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||!t.dataset.fxs)return;const[p,ty,dl]=t.dataset.fxs.split('|');fxChange(S.sel,p,ty,+dl);const y=scrollY;render();scrollTo(0,y)});
+WL.ZU=['Custom Upper Body',[]];WL.ZL=['Custom Lower Body',[]];WL.ZF=['Custom Full Body',[]];LPM.ZU=[];LPM.ZL=[];LPM.ZF=[];
+const UPS=['vpress','hpress','vpull','hrow','bicep','tri','lraise','fly','rdfly','forearm'],LOWS=['squat','hinge','single','ext','curl','hipabd','hipadd','calf'];
+const catOf=k=>{if(k=='F1')return 'F';const o=tplOrder(k).filter(p=>PAT[p]),u=o.some(p=>UPS.includes(p)),l=o.some(p=>LOWS.includes(p));return u&&!l?'U':l&&!u?'L':'F'};
+const CATN={U:'Upper Body',L:'Lower Body',F:'Full Body'};
+S.hm=null;S.sc=null;
+const _pHome=program;
+const sesCard=(d,id)=>`<div class="card" style="margin-top:12px"><button class="pbtn" data-hmgo="${d}"><div><h3>${esc(WL[id][0])}</h3><div class="mute">${S.fin[d]?'Completed':startedD(d)?'In progress':'Scheduled'} · ${fmtD(d)}</div></div><span class="mute">${S.fin[d]?'Open ›':d==today?(startedD(d)?'Continue ›':'Start ›'):'Open ›'}</span></button></div>`;
+const homePage=()=>{S.wv=null;const c=_p2(),li=c.indexOf('<h2>Workout library</h2>');let cal=li>0?c.slice(0,li):c;cal=cal.replace(/<div class="seg"[\s\S]*?<\/div>\s*/,'');
+ const ip=inProg(),sid=S.plan[S.sel];
+ return `<div style="padding-top:6px"><h1 style="margin:0">Home</h1>${S.acct.name?`<p class="sub" style="margin-top:2px">Hi, ${esc(S.acct.name)}</p>`:''}</div>
+ ${ip?sesCard(ip,S.plan[ip]).replace('<div class="card" style="margin-top:12px">','<div class="card" style="margin-top:12px;border-color:var(--acc)"><div class="mute" style="font-size:12px;margin-bottom:2px">Workout in progress</div>'):''}
+ <button class="chip cb" data-hm="start" aria-pressed="true" style="width:100%;padding:20px 10px;font-size:19px;font-weight:700;margin-top:14px">Start workout</button>
+ <button class="chip" data-hm="plan" style="width:100%;padding:16px 10px;font-size:17px;font-weight:600;margin-top:10px">My program</button>
+ <div style="margin-top:18px">${cal}</div>${sid&&sid!=ip?sesCard(S.sel,sid):''}`};
+const startType=()=>{const ip=inProg(),t=today,ts=S.plan[t]&&(startedD(t)||S.fin[t])?S.plan[t]:null;
+ let body;
+ if(ip&&ip!=t)body=`<div class="card" style="border-color:var(--acc)"><b>Finish your ${esc(WL[S.plan[ip]][0])} session first</b><div class="mute" style="margin:4px 0 10px">Your session from ${fmtD(ip)} is still in progress. Mark it complete before starting another.</div><button class="chip cb" data-hmgo="${ip}">Go to that session</button></div>`;
+ else if(ts)body=`<div class="card"><b>You already have a workout today</b><div class="mute" style="margin:4px 0 10px">Only one workout can be logged per day. Open today’s ${esc(WL[ts][0])} session${S.fin[t]?' (completed)':''}, or delete it from the session page to start a different one.</div><button class="chip cb" data-hmgo="${t}">Open today’s workout</button></div>`;
+ else body=['U','L','F'].map(k=>`<button class="lib" data-sc="${k}" style="padding:20px 14px"><span style="font-size:18px">${CATN[k]}</span><span class="mute">›</span></button>`).join('');
+ return `<button class="chip" data-hmback="1">‹ Home</button><h1 style="margin-top:14px">Start workout</h1><p class="sub">${ip||ts?'':'What are you training today?'}</p>${body}`};
+const startPick=()=>{const c=S.sc,pre=libEntries().filter(([k])=>catOf(k)==c);
+ return `<button class="chip" data-hmback="1">‹ Back</button><h1 style="margin-top:14px">${CATN[c]}</h1><p class="sub">Pick a preset workout or build one from scratch.</p>
+ <h2>Preset workouts</h2>${pre.length?pre.map(([k,v])=>`<button class="lib" data-sp="${k}"><span>${esc(v[0])}</span><span class="mute">${tplOrder(k).length} exercises ›</span></button>`).join(''):'<div class="note">No preset workouts here yet. Start from scratch below.</div>'}
+ <h2>From scratch</h2><button class="lib" data-sscr="1"><span>Start from scratch</span><span class="mute">Add movements as you go ›</span></button>`};
+program=function(){
+ if(S.pat||S.wo)return _pHome();
+ if(S.hm=='plan')return `<button class="chip" data-hmback="1">‹ Home</button>`+_pHome();
+ if(S.hm=='type')return startType();
+ if(S.hm=='pick'&&S.sc)return startPick();
+ return homePage()};
+const startW=(id,scr)=>{const t=today;
+ if(S.plan[t]&&(S.plan[t]!=id||scr)&&!startedD(t)&&!S.fin[t])clearDay(t);
+ if(!S.plan[t]){S.plan[t]=id;if(!rowW(wsOf(t)))S.out[t]=true}
+ if(scr){S.ord[t+'|'+id]=[];S.ro=t}
+ const d=new Date();S.sel=t;S.wv=null;S.cm=new Date(d.getFullYear(),d.getMonth(),1);S.cfin=false;S.cdel=false;S.wo=1;S.hm=null;S.sc=null};
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+ if(d.tab){S.hm=null;S.sc=null;render();return}
+ if(S.tab!='program')return;
+ if(d.hm=='start')S.hm='type';else if(d.hm=='plan'){S.hm='plan';S.wv=null}
+ else if(d.hmback)S.hm=S.hm=='pick'?'type':null;
+ else if(d.sc){S.sc=d.sc;S.hm='pick'}
+ else if(d.sp)startW(d.sp,false);
+ else if(d.sscr&&S.sc)startW('Z'+S.sc,true);
+ else if(d.hmgo){S.sel=d.hmgo;if(S.wv)S.wv=wsOf(d.hmgo);S.wo=1;S.hm=null;S.sc=null;S.cfin=false;S.cdel=false}
+ else return;
+ render();scrollTo(0,0)});
 render();
 </script></body></html>
 
