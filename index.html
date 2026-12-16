@@ -597,8 +597,8 @@ return `<div style="padding:12px 0;border-top:1px solid var(--line)"><b>New exer
 <div style="margin-top:10px;${VID?'':'display:none'}"><div class="mute">Picture or video (optional)</div>${f.media?(f.media.t=='v'?`<video src="${f.media.u}" controls playsinline style="width:100%;border-radius:10px;max-height:40vh;margin-top:6px"></video>`:`<img src="${f.media.u}" alt="" style="width:100%;border-radius:10px;max-height:40vh;object-fit:contain;margin-top:6px">`)+`<button class="chip" data-axrm="1" style="margin-top:6px">Remove ${f.media.t=='v'?'video':'picture'}</button>`:`<input type="file" data-axfile="1" accept="image/*,video/*" style="margin-top:6px;max-width:100%">`}</div>
 ${S.axErr?`<div style="color:var(--bad,#c0392b);font-size:13px;margin-top:8px">${S.axErr}</div>`:''}
 <div class="row" style="gap:8px;margin-top:12px"><button class="chip" data-axcancel="1" style="flex:1;padding:10px">Cancel</button><button class="chip cb" data-axsave="1" style="flex:1;padding:10px">Save exercise</button></div></div>`};
-const adBox=()=>{const q=S.ad;if(!q||!PAT[q.p]||!PAT[q.p][2][q.i])return '';const m=PAT[q.p][2][q.i],used=Object.keys(S.pick).some(k=>k.split('|')[1]==q.p&&S.pick[k]==q.i);return `<div class="mo" role="dialog" aria-modal="true" aria-labelledby="adt"><div class="card" style="max-width:380px;width:100%;margin:0"><h2 id="adt" style="margin:0 0 6px">Confirm delete</h2>${used?`<p class="mute" style="margin:0 0 12px">${esc(m[0])} has been used in a workout, so it can’t be deleted.</p><button class="chip" data-adno="1" style="width:100%;padding:10px">OK</button>`:`<p class="mute" style="margin:0 0 12px">Delete ${esc(m[0])}? It will no longer be available for ${esc(PAT[q.p][0])}.</p><div class="row" style="gap:8px"><button class="chip" data-adno="1" style="flex:1;padding:10px">Cancel</button><button class="chip cb" data-adyes="1" style="flex:1;padding:10px">Delete</button></div>`}</div></div>`};
-const movCard=p=>{const P=PAT[p],open=!!S.mx[p],k=Object.keys(LPM).find(x=>LPM[x].includes(p));return `<div class="lw"><button class="lib" data-mx="${p}" aria-expanded="${open}"><span><span>${P[0]}</span><span class="mute" style="display:block;font-weight:400">${k?WL[k][0]+' · ':''}${P[2].length} exercises</span></span><span class="mute">${open?'▴':'▾'}</span></button>${open?`<div style="padding:0 14px 6px">${P[2].map((m,i)=>`<div class="row" style="gap:12px;padding:10px 0;border-top:1px solid var(--line)">${VID?`<button class="mthumb" data-video="${EXV[p+'|'+i]}" aria-label="Watch ${m[0]} tutorial">▶</button>`:''}<button data-xpg="${p}|${i}" aria-label="Open ${esc(m[0])}" style="flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer"><b>${esc(m[0])} <span class="mute">›</span></b><div class="mute">${esc(m[1])}</div></button>${m.c?`<button class="chip" data-xdel2="${p}|${i}" aria-label="Delete ${esc(m[0])}">Delete</button>`:''}</div>`).join('')}${P[2].length?'':'<div class="mute" style="padding:10px 0">No exercises yet. Create your first one below.</div>'}${S.ax&&S.ax.p==p?addEx():`<button class="chip cb" data-axnew="${p}" style="margin:8px 0 6px">+ New exercise</button>`}</div>`:''}</div>`};
+const adBox=()=>{const q=S.ad;if(!q||!PAT[q.p]||!PAT[q.p][2][q.i])return '';const m=PAT[q.p][2][q.i],used=exUsed(q.p,q.i);return `<div class="mo" role="dialog" aria-modal="true" aria-labelledby="adt"><div class="card" style="max-width:380px;width:100%;margin:0"><h2 id="adt" style="margin:0 0 6px">Confirm delete</h2>${used?`<p class="mute" style="margin:0 0 12px">${esc(m[0])} has logged sets in your workout history, so it can’t be deleted. You can rename it instead.</p><button class="chip" data-adno="1" style="width:100%;padding:10px">OK</button>`:`<p class="mute" style="margin:0 0 12px">Delete ${esc(m[0])}? It will no longer be available for ${esc(PAT[q.p][0])}.</p><div class="row" style="gap:8px"><button class="chip" data-adno="1" style="flex:1;padding:10px">Cancel</button><button class="chip cb" data-adyes="1" style="flex:1;padding:10px">Delete</button></div>`}</div></div>`};
+const movCard=p=>{const P=PAT[p],open=!!S.mx[p],k=Object.keys(LPM).find(x=>LPM[x].includes(p));return `<div class="lw"><button class="lib" data-mx="${p}" aria-expanded="${open}"><span><span>${P[0]}</span><span class="mute" style="display:block;font-weight:400">${k?WL[k][0]+' · ':''}${P[2].length} exercises</span></span><span class="mute">${open?'▴':'▾'}</span></button>${open?`<div style="padding:0 14px 6px">${P[2].map((m,i)=>`<div class="row" style="gap:12px;padding:10px 0;border-top:1px solid var(--line)">${VID?`<button class="mthumb" data-video="${EXV[p+'|'+i]}" aria-label="Watch ${m[0]} tutorial">▶</button>`:''}<button data-xpg="${p}|${i}" aria-label="Open ${esc(m[0])}" style="flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer"><b>${esc(m[0])} <span class="mute">›</span></b><div class="mute">${esc(m[1])}</div></button><button class="chip" data-xed="${p}|${i}" aria-label="Edit ${esc(m[0])}">Edit</button></div>`).join('')}${P[2].length?'':'<div class="mute" style="padding:10px 0">No exercises yet. Create your first one below.</div>'}${S.ax&&S.ax.p==p?addEx():`<button class="chip cb" data-axnew="${p}" style="margin:8px 0 6px">+ New exercise</button>`}</div>`:''}</div>`};
 const movLib2=()=>`<h1>Exercise library</h1><p class="sub">Every movement type, with the exercises you can choose for it.</p>${MGROUPS.map(([g,subs])=>`<h2>${g}</h2>${subs.map(([s,ps])=>`${s?`<div class="mute" style="font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin:12px 0 6px">${s}</div>`:''}${ps.map(movCard).join('')}`).join('')}`).join('')}`;
 S.xp=null;
 const exHist=nm=>{const g={};[S.w,S.r].forEach(o=>Object.keys(o).forEach(k=>{const day=k.slice(0,10),rest=k.slice(10),mm=rest.match(/^(.*?)(\d+)$/);if(!mm||!/^\d{4}-\d\d-\d\d$/.test(day)||!PAT[mm[1]])return;const p=mm[1],j=+mm[2];if(pickOf(day,p)[0]!==nm)return;const id=day+'|'+p;(g[id]=g[id]||{day,p,sets:{}}).sets[j]=1}));
@@ -608,13 +608,13 @@ const exHist=nm=>{const g={};[S.w,S.r].forEach(o=>Object.keys(o).forEach(k=>{con
 const exPage=()=>{const{p,i}=S.xp,P=PAT[p],m=P&&P[2][i];if(!m){S.xp=null;return libSeg()+movLib2()}
  const v=VIDEOS[EXV[p+'|'+i]],md=v&&v[3],h=exHist(m[0]);
  const med=md?(md.t=='v'?`<video src="${md.u}" controls playsinline style="width:100%;border-radius:10px;max-height:50vh"></video>`:`<img src="${md.u}" alt="" style="width:100%;border-radius:10px;max-height:50vh;object-fit:contain">`):`<button class="card" data-video="${EXV[p+'|'+i]}" style="width:100%;text-align:left;margin:0"><div class="thumb">▶ ${v[2]}</div><b>${esc(v[0])}</b><div class="mute">From the video library</div></button>`;
- return `<button class="chip" data-xpback="1">‹ Back to ${esc(P[0])}</button><h1 style="margin-top:14px">${esc(m[0])}</h1><p class="sub">${esc(P[0])}</p> ${VID?med:''}
- <h2>Description</h2><p style="margin:0">${esc(m[1]||'No description yet.')}</p>
+ return `<button class="chip" data-xpback="1">‹ Back to ${esc(P[0])}</button><h1 style="margin-top:14px">${esc(m[0])}</h1><p class="sub">${esc(P[0])}</p>${exCtl(p,i)} ${VID?med:''}
+ ${S.xe?'':`<h2>Description</h2><p style="margin:0">${esc(m[1]||'No description yet.')}</p>`}
  <h2>Exercise history</h2>${h.length?h.map(e=>`<div class="card"><div class="row"><b>${new Date(e.day+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</b><span class="mute">${e.mods.length?'🔧 '+e.mods.map(esc).join(' · ')+' · ':''}${e.wid&&WL[e.wid]?esc(WL[e.wid][0]):''}${e.done?'':' · in progress'}</span></div>${e.sets.map(s=>`<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><span class="${s.t=='W'?'w':'mute'}">${s.lab}</span><span>${s.w!=null&&s.w!==''?esc(s.w)+' lb':'—'} × ${s.r!=null&&s.r!==''?esc(s.r):'—'}</span></div>`).join('')}${e.note?`<div style="margin-top:6px;font-style:italic;font-size:14px">${esc(e.note)}</div>`:''}</div>`).join(''):`<div class="card mute">No sets logged for this exercise yet. Sets you log in workouts will show up here.</div>`}`};
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||S.tab!='library')return;const d=t.dataset;
- if(d.xpg){const[p,i]=d.xpg.split('|');S.xp={p,i:+i}}else if(d.xpback){S.xp=null}else return;
+ if(d.xpg){const[p,i]=d.xpg.split('|');S.xp={p,i:+i};S.xe=null}else if(d.xpback){S.xp=null;S.xe=null;S.ad=null}else return;
  render();scrollTo(0,0)});
-library=function(){if(S.xp&&S.lt=='m')return exPage();return libSeg()+(S.lt=='m'?movLib2()+adBox():_lib())};
+library=function(){if(S.xp&&S.lt=='m')return exPage()+adBox();return libSeg()+(S.lt=='m'?movLib2()+adBox():_lib())};
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
  if(d.lt){S.lt=d.lt}else if(d.mx){S.mx[d.mx]=!S.mx[d.mx]}else return;
  const y=scrollY;render();scrollTo(0,y)});
@@ -893,10 +893,11 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
  else if(d.xdel2){const[p,i]=d.xdel2.split('|');S.ad={p,i:+i}}
  else if(d.adno){S.ad=null}
  else if(d.adyes&&S.ad){const{p,i}=S.ad,arr=PAT[p][2];
-  if(arr[i]&&arr[i].c&&!Object.keys(S.pick).some(k=>k.split('|')[1]==p&&S.pick[k]==i)){
+  if(arr[i]&&!exUsed(p,i)){
+   instsOf(p).forEach(q=>Object.keys(S.pick).forEach(k=>{if(k.split('|')[1]==q){if(S.pick[k]==i)delete S.pick[k];else if(S.pick[k]>i)S.pick[k]--}}));
    arr.splice(i,1);for(let j=i;j<arr.length;j++)EXV[p+'|'+j]=EXV[p+'|'+(j+1)];delete EXV[p+'|'+arr.length];
-   Object.keys(S.pick).forEach(k=>{if(k.split('|')[1]==p&&S.pick[k]>i)S.pick[k]--});
-   Object.keys(S.pref).forEach(k=>{if(k.split('|')[1]==p){if(S.pref[k]==i)S.pref[k]=0;else if(S.pref[k]>i)S.pref[k]--}})}
+   Object.keys(S.pref).forEach(k=>{if(k.split('|')[1]==p){if(S.pref[k]==i)S.pref[k]=0;else if(S.pref[k]>i)S.pref[k]--}});
+   if(S.xp&&S.xp.p==p)S.xp=null;S.xe=null}
   S.ad=null}
  else ch=false;
  if(ch){const y=scrollY;render();scrollTo(0,y)}});
@@ -1071,6 +1072,31 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  else if(d.hmgo){S.sel=d.hmgo;if(S.wv)S.wv=wsOf(d.hmgo);S.wo=1;S.hm=null;S.sc=null;S.cfin=false;S.cdel=false}
  else return;
  render();scrollTo(0,0)});
+
+/* ---- edit / rename / delete exercises ---- */
+S.xe=null;
+const exUsed=(p,i)=>{const m=PAT[p][2][i];if(!m)return false;if(exHist(m[0]).length)return true;
+ return instsOf(p).some(q=>Object.keys(S.exd).some(k=>{const[d,qq]=k.split('|');return qq==q&&S.exd[k]&&pickIx(d,q)==i}))};
+const exCtl=(p,i)=>{const m=PAT[p][2][i],f=S.xe;
+ if(!f)return `<div style="margin:12px 0 4px"><button class="chip" data-xed="${p}|${i}" style="padding:10px 16px">Edit exercise</button></div>`;
+ const inp='width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font:inherit';
+ return `<div class="card" style="margin-top:14px"><b>Edit exercise</b>
+<label class="mute" style="display:block;margin-top:8px">Name<input data-xef="name" maxlength="50" value="${esc(f.name)}" style="${inp};margin-top:4px"></label>
+<label class="mute" style="display:block;margin-top:10px">Description<textarea data-xef="desc" rows="3" maxlength="300" placeholder="Setup and coaching cues" style="${inp};margin-top:4px">${esc(f.desc)}</textarea></label>
+${f.err?`<div style="color:var(--bad,#c0392b);font-size:13px;margin-top:8px">${f.err}</div>`:''}
+<div class="row" style="gap:8px;margin-top:12px"><button class="chip" data-xecancel="1" style="flex:1;padding:10px">Cancel</button><button class="chip cb" data-xesave="1" style="flex:1;padding:10px">Save changes</button></div>
+<button class="chip" data-xdel2="${p}|${i}" style="width:100%;padding:10px;margin-top:10px;color:var(--bad,#c0392b)">Delete exercise</button></div>`};
+document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.xef;if(f&&S.xe)S.xe[f]=e.target.value});
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||S.tab!='library')return;const d=t.dataset;
+ if(d.xed){const[p,i]=d.xed.split('|'),m=PAT[p]&&PAT[p][2][+i];if(!m)return;S.lt='m';S.xp={p,i:+i};S.xe={name:m[0],desc:m[1]||'',err:''}}
+ else if(d.xecancel){S.xe=null}
+ else if(d.xesave&&S.xe&&S.xp){const{p,i}=S.xp,m=PAT[p][2][i],f=S.xe,name=f.name.trim().replace(/\s+/g,' ');
+  if(!m){S.xe=null}
+  else if(!name)f.err='Give the exercise a name.';
+  else if(PAT[p][2].some((x,j)=>j!=i&&x[0].toLowerCase()==name.toLowerCase()))f.err='This movement already has an exercise with that name.';
+  else{m[0]=name;m[1]=f.desc.trim();const v=VIDEOS[EXV[p+'|'+i]];if(v)v[0]=name+': how to perform it';S.xe=null}}
+ else return;
+ const y=scrollY;render();scrollTo(0,d.xed?0:y)});
 render();
 </script></body></html>
 
